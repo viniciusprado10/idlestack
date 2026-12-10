@@ -1,0 +1,112 @@
+// Migração da pasta de dados para o nome novo (IdleX) sem perder contas nem sessões.
+import { describe, it, expect } from 'vitest';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { APP_USER_MODEL_ID, legacyUserDataDir } from '../src/main/migrate.js';
+
+const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'idlex-migra-'));
+const seed = (dir) => {
+  fs.mkdirSync(path.join(dir, 'Partitions', 'acct-a'), { recursive: true });
+  fs.writeFileSync(path.join(dir, 'config.json'), '{"accounts":[{"id":"a"}]}');
+  fs.writeFileSync(path.join(dir, 'Partitions', 'acct-a', 'Cookies'), 'sessao');
+};
+
+describe('pasta de dados: MultiDeck/meu-deck → IdleX', () => {
+  it('renomeia MultiDeck para IdleX, com contas e sessões', () => {
+    const appData = tmp();
+    seed(path.join(appData, 'MultiDeck'));
+    expect(legacyUserDataDir(appData, path.join(appData, 'IdleX'))).toBeNull();
+    expect(fs.existsSync(path.join(appData, 'MultiDeck'))).toBe(false);
+    expect(fs.readFileSync(path.join(appData, 'IdleX', 'config.json'), 'utf8')).toContain('"a"');
+    expect(fs.readFileSync(path.join(appData, 'IdleX', 'Partitions', 'acct-a', 'Cookies'), 'utf8')).toBe('sessao');
+  });
+
+  it('renomeia meu-deck quando não há MultiDeck; MultiDeck tem preferência sobre meu-deck', () => {
+    const a = tmp();
+    seed(path.join(a, 'meu-deck'));
+    expect(legacyUserDataDir(a, path.join(a, 'IdleX'))).toBeNull();
+    expect(fs.existsSync(path.join(a, 'IdleX', 'config.json'))).toBe(true);
+
+    const b = tmp();
+    seed(path.join(b, 'MultiDeck'));
+    fs.mkdirSync(path.join(b, 'meu-deck'));
+    legacyUserDataDir(b, path.join(b, 'IdleX'));
+    expect(fs.existsSync(path.join(b, 'meu-deck'))).toBe(true); // a mais antiga fica intacta
+    expect(fs.existsSync(path.join(b, 'IdleX', 'Partitions'))).toBe(true);
+  });
+
+  it('pasta provisória vazia ("Multi Idle") não ganha da MultiDeck com contas; com dados, ela é a escolhida', () => {
+    const a = tmp();
+    seed(path.join(a, 'MultiDeck'));
+    fs.mkdirSync(path.join(a, 'Multi Idle', 'Cache'), { recursive: true });
+    expect(legacyUserDataDir(a, path.join(a, 'IdleX'))).toBeNull();
+    expect(fs.existsSync(path.join(a, 'IdleX', 'Partitions', 'acct-a'))).toBe(true);
+    expect(fs.existsSync(path.join(a, 'MultiDeck'))).toBe(false);
+
+    const b = tmp();
+    seed(path.join(b, 'Multi Idle'));
+    fs.mkdirSync(path.join(b, 'MultiDeck'));
+    expect(legacyUserDataDir(b, path.join(b, 'IdleX'))).toBeNull();
+    expect(fs.existsSync(path.join(b, 'IdleX', 'config.json'))).toBe(true);
+    expect(fs.existsSync(path.join(b, 'Multi Idle'))).toBe(false);
+  });
+
+  it('pasta nova já tem contas: não mexe em nada', () => {
+    const appData = tmp();
+    seed(path.join(appData, 'MultiDeck'));
+    seed(path.join(appData, 'IdleX'));
+    expect(legacyUserDataDir(appData, path.join(appData, 'IdleX'))).toBeNull();
+    expect(fs.existsSync(path.join(appData, 'MultiDeck', 'config.json'))).toBe(true);
+  });
+
+  it('pasta nova vazia (criada antes de migrar) não esconde as contas antigas: vai para o lado', () => {
+    const appData = tmp();
+    seed(path.join(appData, 'MultiDeck'));
+    const novo = path.join(appData, 'IdleX');
+    fs.mkdirSync(path.join(novo, 'Cache'), { recursive: true });
+    fs.writeFileSync(path.join(novo, 'config.json'), '{"accounts":[],"extensions":[]}');
+    expect(legacyUserDataDir(appData, novo, fs, 123)).toBeNull();
+    expect(fs.readFileSync(path.join(novo, 'Partitions', 'acct-a', 'Cookies'), 'utf8')).toBe('sessao');
+    expect(fs.existsSync(path.join(appData, 'IdleX.vazia-123', 'Cache'))).toBe(true);
+    expect(fs.existsSync(path.join(appData, 'MultiDeck'))).toBe(false);
+  });
+
+  it('config.json ilegível na pasta nova conta como dados (não mexe)', () => {
+    const appData = tmp();
+    seed(path.join(appData, 'MultiDeck'));
+    fs.mkdirSync(path.join(appData, 'IdleX'));
+    fs.writeFileSync(path.join(appData, 'IdleX', 'config.json'), '{quebrado');
+    expect(legacyUserDataDir(appData, path.join(appData, 'IdleX'))).toBeNull();
+    expect(fs.existsSync(path.join(appData, 'MultiDeck', 'config.json'))).toBe(true);
+  });
+
+  it('sem pasta antiga: nada a fazer', () => {
+    const appData = tmp();
+    expect(legacyUserDataDir(appData, path.join(appData, 'IdleX'))).toBeNull();
+  });
+
+  it('pasta de dados personalizada (fora de appData) nunca recebe a pasta antiga', () => {
+    const appData = tmp();
+    seed(path.join(appData, 'MultiDeck'));
+    const custom = path.join(tmp(), 'perfil');
+    expect(legacyUserDataDir(appData, custom)).toBeNull();
+    expect(fs.existsSync(path.join(appData, 'MultiDeck', 'config.json'))).toBe(true);
+    expect(fs.existsSync(custom)).toBe(false);
+  });
+
+  it('renomeação falhou (pasta em uso): continua usando a antiga', () => {
+    const appData = '/x';
+    const fake = {
+      existsSync: (p) => p === path.join(appData, 'MultiDeck'),
+      renameSync: () => {
+        throw new Error('EBUSY');
+      },
+    };
+    expect(legacyUserDataDir(appData, path.join(appData, 'IdleX'), fake)).toBe(path.join(appData, 'MultiDeck'));
+  });
+
+  it('AppUserModelID novo', () => {
+    expect(APP_USER_MODEL_ID).toBe('IdleX');
+  });
+});

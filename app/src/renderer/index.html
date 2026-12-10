@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'"
+    />
+    <title>IdleX</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <header class="toolbar">
+      <span class="brand"><img class="logo" src="../assets/icon.svg" alt="" aria-hidden="true" />Idle<b>X</b></span>
+      <div class="segmented" role="group" aria-label="Layout">
+        <button type="button" data-layout="grid">Grade</button>
+        <button type="button" data-layout="focus">Foco</button>
+      </div>
+      <select id="audio-mode" class="select" aria-label="Som das contas" title="Quais contas tocam som"></select>
+      <span class="spacer"></span>
+      <span class="summary" id="summary"></span>
+      <span class="usage app-usage" id="app-usage" title="RAM e CPU de todo o IdleX (todas as contas, GPU e janela principal)" hidden></span>
+      <button type="button" id="btn-pause" aria-pressed="false" title="Fechar os jogos de todas as contas sem desligá-las (Ctrl+Shift+P)">⏸ Pausar tudo</button>
+      <button type="button" id="btn-optimize-all" title="Otimizar a memória de todas as contas ligadas, uma de cada vez (não recarrega os jogos)">🧹 Otimizar todas</button>
+      <span class="opt-all-status" id="optimize-all-status" role="status" aria-live="polite"></span>
+      <button type="button" id="btn-extensions" title="Extensões do Chrome por conta">🧩 Extensões</button>
+      <button type="button" id="btn-settings" title="Configurações: fechar no X, iniciar com o Windows, alertas, backup" aria-label="Configurações">⚙</button>
+      <button type="button" class="primary" id="btn-add" title="Nova conta (Ctrl+N)">+ Conta</button>
+    </header>
+
+    <div class="body">
+      <aside class="sidebar" aria-label="Contas">
+        <button type="button" class="view-all" id="btn-view-all" title="Mostrar todas as contas na grade">Todas</button>
+        <div id="groups" class="groups"></div>
+        <p class="empty-hint" id="empty-hint">Nenhuma conta ainda. Clique em <strong>+ Conta</strong>.</p>
+        <button type="button" class="add-group" id="btn-add-group" title="Criar um grupo de contas">+ Grupo</button>
+        <div class="sidebar-foot">
+          <button type="button" id="btn-coffee" title="Apoie o IdleX com um Pix de qualquer valor">☕ Me paga um café?</button>
+          <button type="button" id="btn-feedback" title="Abre a página de feedback do IdleX no navegador (GitHub)">💬 Feedback</button>
+        </div>
+      </aside>
+      <main id="stage" class="stage"></main>
+      <div class="pause-notice" id="pause-notice" role="status" aria-live="polite" hidden>
+        <div class="pause-box">
+          <strong id="pause-notice-text"></strong>
+          <p class="hint" id="pause-notice-detail"></p>
+          <button type="button" class="primary" id="pause-resume">▶ Retomar</button>
+        </div>
+      </div>
+    </div>
+
+    <dialog id="dlg-account" aria-labelledby="account-title">
+      <form method="dialog" id="form-account">
+        <h2 id="account-title">Nova conta</h2>
+        <label>Nome <input name="name" maxlength="40" placeholder="Conta 1" autocomplete="off" /></label>
+        <label>Endereço do jogo <input name="url" type="url" required placeholder="https://" autocomplete="off" list="url-options" /></label>
+        <datalist id="url-options"></datalist>
+        <fieldset class="colors">
+          <legend>Cor</legend>
+          <div class="swatches" id="color-swatches"></div>
+        </fieldset>
+        <label>Grupo <select name="groupId" id="account-group" class="select"></select></label>
+        <label for="account-mem" class="field-label">Limite de RAM (MB)</label>
+        <input
+          name="memLimitMB"
+          id="account-mem"
+          class="mem-input"
+          inputmode="numeric"
+          list="mem-limit-options"
+          placeholder="sem limite"
+          autocomplete="off"
+          aria-describedby="mem-hint mem-error"
+        />
+        <datalist id="mem-limit-options"></datalist>
+        <p class="hint field-hint" id="mem-hint">Acima disso o deck otimiza esta conta sozinho. Vazio = sem limite.</p>
+        <p class="error field-error" id="mem-error" hidden></p>
+        <p class="hint" id="account-hint">Cada conta tem cookies e dados próprios, guardados só neste computador.</p>
+        <div class="danger-zone" id="account-danger" hidden>
+          <button type="button" class="danger" id="account-clear">Limpar dados desta conta…</button>
+          <p class="hint" id="account-clear-status" role="status" hidden></p>
+        </div>
+        <p class="error" id="account-error" hidden></p>
+        <div class="actions">
+          <button type="button" class="js-cancel">Cancelar</button>
+          <button type="submit" class="primary" id="account-submit">Adicionar</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="dlg-group" aria-labelledby="group-title">
+      <form method="dialog" id="form-group">
+        <h2 id="group-title">Novo grupo</h2>
+        <label>Nome do grupo <input name="name" maxlength="30" required placeholder="Ex.: Principais" autocomplete="off" /></label>
+        <p class="error" id="group-error" hidden></p>
+        <div class="actions">
+          <button type="button" class="js-cancel">Cancelar</button>
+          <button type="submit" class="primary" id="group-submit">Criar</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="dlg-coffee" aria-labelledby="coffee-title">
+      <form method="dialog">
+        <h2 id="coffee-title">☕ Me paga um café?</h2>
+        <p>O IdleX é grátis e sem anúncios. Se ele está segurando suas contas enquanto você dorme, um Pix de qualquer valor vira café, e café vira atualização.</p>
+        <p class="pix-key">Chave Pix (CNPJ): <code id="pix-key">54146155000160</code></p>
+        <p class="hint" id="pix-status" role="status" aria-live="polite"></p>
+        <div class="actions">
+          <button type="submit">Fechar</button>
+          <button type="button" class="primary" id="btn-copy-pix">Copiar chave</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="dlg-confirm" aria-labelledby="confirm-title" aria-describedby="confirm-text">
+      <form method="dialog" id="form-confirm">
+        <h2 id="confirm-title">Confirmar</h2>
+        <p id="confirm-text"></p>
+        <div class="actions">
+          <button type="button" class="js-cancel">Cancelar</button>
+          <button type="submit" class="danger" id="confirm-ok">Remover</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="dlg-settings" aria-labelledby="settings-title">
+      <form method="dialog" id="form-settings">
+        <h2 id="settings-title">Configurações</h2>
+        <label>Ao fechar a janela (X)
+          <select name="closeBehavior" id="settings-close" class="select">
+            <option value="ask">Perguntar</option>
+            <option value="tray">Continuar rodando na bandeja</option>
+            <option value="quit">Sair e desligar as contas</option>
+          </select>
+        </label>
+        <label class="check"><input type="checkbox" name="startWithWindows" id="settings-login" /> Iniciar com o Windows (escondido na bandeja)</label>
+        <p class="hint">Minimizado ou na bandeja, os jogos continuam no ritmo normal. O ícone da bandeja fica perto do relógio.</p>
+        <fieldset class="settings-group">
+          <legend>Alertas</legend>
+          <label class="check"><input type="checkbox" name="alertsEnabled" id="settings-alerts" /> Avisar quando uma conta cair, travar ou ficar sem conexão (e quando voltar)</label>
+          <label class="check"><input type="checkbox" name="alertsSound" id="settings-alerts-sound" /> Com som</label>
+          <p class="hint">Aviso do Windows, no máximo um por conta a cada 5 minutos. Nada é avisado com o IdleX pausado.</p>
+        </fieldset>
+        <fieldset class="settings-group">
+          <legend>Extensões</legend>
+          <label class="check"><input type="checkbox" name="extUpdates" id="settings-ext-updates" /> Verificar 1× por dia se as extensões da Chrome Web Store têm versão nova</label>
+          <p class="hint">Só consulta a loja se houver extensão da loja instalada, e nunca com o IdleX pausado. Nunca atualiza sozinho: a versão nova aparece em 🧩 Extensões para você revisar.</p>
+        </fieldset>
+        <fieldset class="settings-group">
+          <legend>Backup</legend>
+          <div class="backup-actions">
+            <button type="button" id="settings-export">Exportar…</button>
+            <button type="button" id="settings-import">Importar…</button>
+          </div>
+          <p class="hint">Contas, grupos, layout, som, padrões e a lista de extensões. Sem cookies, logins nem senhas: contas importadas precisam entrar no jogo de novo.</p>
+          <p class="hint" id="settings-backup-status" role="status" hidden></p>
+        </fieldset>
+        <p class="error" id="settings-error" hidden></p>
+        <div class="actions">
+          <button type="button" class="js-cancel">Cancelar</button>
+          <button type="submit" class="primary" id="settings-submit">Salvar</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="dlg-ext" class="wide" aria-labelledby="ext-title">
+      <div class="ext-head">
+        <h2 id="ext-title">Extensões</h2>
+        <button type="button" class="icon js-cancel" aria-label="Fechar" title="Fechar">✕</button>
+      </div>
+      <p class="hint">
+        Cada extensão começa <strong>desligada</strong> em todas as contas: ligue só onde quiser. Ela roda apenas
+        dentro das contas ligadas e não atualiza sozinha. Automação pode violar os termos de uso de alguns jogos.
+      </p>
+
+      <section class="ext-add" id="ext-add" aria-label="Adicionar extensão">
+        <form id="form-ext-store" class="ext-store">
+          <input name="input" id="ext-input" placeholder="Link da Chrome Web Store ou ID da extensão" autocomplete="off" spellcheck="false" />
+          <button type="submit" class="primary" id="ext-analyze">Analisar</button>
+        </form>
+        <div class="ext-local">
+          <button type="button" id="ext-file">Arquivo .crx…</button>
+          <button type="button" id="ext-folder" title="Extensão descompactada (modo desenvolvedor)">Pasta…</button>
+          <small class="hint">Analisar pela loja baixa o pacote só de clients2.google.com (Google), sem seus cookies.</small>
+        </div>
+        <p class="hint" id="ext-busy" role="status" aria-live="polite"></p>
+        <p class="error" id="ext-error" role="alert" hidden></p>
+      </section>
+
+      <section class="ext-review" id="ext-review" aria-labelledby="ext-review-name" hidden>
+        <h3 id="ext-review-name"></h3>
+        <p class="hint" id="ext-review-meta"></p>
+        <p id="ext-review-desc"></p>
+        <div class="ext-danger" id="ext-review-danger" hidden>
+          <strong>Acesso perigoso</strong>
+          <ul id="ext-review-danger-list"></ul>
+          <label class="check"><input type="checkbox" id="ext-danger-ok" /> Entendo os riscos e quero instalar mesmo assim</label>
+        </div>
+        <div class="ext-cols">
+          <div><h4>Permissões</h4><ul id="ext-review-perms" class="tags"></ul></div>
+          <div><h4>Sites que alcança</h4><ul id="ext-review-hosts" class="tags"></ul></div>
+        </div>
+        <ul id="ext-review-warnings" class="warnings"></ul>
+        <div class="ext-block" id="ext-review-block-box">
+          <h4>Bloquear conexões desta extensão</h4>
+          <p class="hint">Marcados = bloqueados nas contas onde a extensão estiver ligada (vale para a conta inteira).</p>
+          <div id="ext-review-block" class="block-list"></div>
+        </div>
+        <div class="actions">
+          <button type="button" id="ext-review-cancel">Cancelar</button>
+          <button type="button" class="primary" id="ext-install">Instalar</button>
+        </div>
+      </section>
+
+      <section aria-labelledby="ext-installed-title">
+        <div class="ext-row">
+          <h3 id="ext-installed-title">Instaladas</h3>
+          <span class="spacer"></span>
+          <small class="hint" id="ext-check-status" role="status"></small>
+          <button type="button" id="ext-check-now" title="Procura versão nova na Chrome Web Store e mudanças nas pastas de origem">Verificar agora</button>
+        </div>
+        <p class="hint" id="ext-notice" role="status" aria-live="polite"></p>
+        <div id="ext-list" class="ext-list"></div>
+      </section>
+    </dialog>
+
+    <script type="module" src="app.js"></script>
+  </body>
+</html>

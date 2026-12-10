@@ -1,0 +1,1108 @@
+import { app, BaseWindow, BrowserWindow, Menu, Notification, Tray, clipboard, dialog, ipcMain, nativeImage, powerSaveBlocker, screen, session, shell } from 'electron';
+import { FEEDBACK_URL, PIX_CHAVE } from './links.js';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { ConfigStore, MAX_ACCOUNTS, MAX_GROUPS, newAccount, newGroup, writeFileAtomic } from './config.js';
+import { AccountManager } from './accounts.js';
+import { IpcError, registerIpc, validate } from './ipc.js';
+import { contextMenuTemplate, matchShortcut, moveItem, shortcutTarget, visibleRunningIds } from './behavior.js';
+import { cleanUserAgent, configureSession, hardenExtensionBackground, hardenUiContents, isExtensionBackgroundContents, webPrefsForUi } from './security.js';
+import { ResourceMonitor } from './resources.js';
+import { AutoOptimizer, Optimizer } from './optimizer.js';
+import { ExtensionError, ExtensionManager } from './extensions/manager.js';
+import {
+  CLOSE_DIALOG,
+  LOGIN_CONFIRM,
+  PowerGuard,
+  closeAnswer,
+  decideClose,
+  isHiddenLaunch,
+  legacyLoginItemRemovals,
+  loginItemSettings,
+  needsLoginConfirm,
+  offscreenPosition,
+  parkCorrection,
+  runningCount,
+  trayHiddenNotice,
+  trayMenuModel,
+} from './background.js';
+
+import { PAUSED_ERROR, PauseController, wantPowerBlock } from './pause.js';
+import { enableQuietWindows, isQuiet, quietModeEnabled, quietWindowOptions, revealWindow } from './quiet.js';
+import { isDevBuild } from './build.js';
+import { AlertTracker, alertsSettings, attentionIds } from './alerts.js';
+import { restoreWindowBounds, windowToSave } from './window-state.js';
+import { BACKUP_MAX_BYTES, BackupError, buildBackup, importDialog, parseBackup, planImport } from './backup.js';
+import { alertLogoPng } from './icon.js';
+import { APP_USER_MODEL_ID, legacyUserDataDir } from './migrate.js';
+import { RELEASE } from './build-flags.js';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+// Ícone próprio na janela/barra de tarefas (em desenvolvimento o electron.exe tem o ícone padrão do Electron).
+const APP_ICON = path.join(here, '../assets', process.platform === 'win32' ? 'icon.ico' : 'icon-256.png');
+// M3 (rodada 5): desenvolvimento = RELEASE false + isPackaged false + defaultApp (ver build.js). Renomear o
+// executável do app distribuído não liga nada do que depende de DEV.
+const DEV = isDevBuild({ release: RELEASE, isPackaged: app.isPackaged, defaultApp: process.defaultApp });
+// Modo de teste e2e (só em desenvolvimento): janelas fora da tela e sem roubar o foco. Ver quiet.js.
+const QUIET_E2E = quietModeEnabled({ dev: DEV, env: process.env });
+// Início com o Windows (--hidden): a janela não aparece e as contas sobem já estacionadas.
+const START_HIDDEN = isHiddenLaunch(process.argv);
+
+// S18: build de produção nunca roda com porta de depuração nem inspetor do Node.
+const DEBUG_SWITCHES = ['remote-debugging-port', 'remote-debugging-pipe', 'inspect', 'inspect-brk', 'inspect-port'];
+if (
+  !DEV &&
+  (DEBUG_SWITCHES.some((sw) => app.commandLine.hasSwitch(sw)) || process.env.NODE_OPTIONS || process.env.ELECTRON_RUN_AS_NODE)
+) {
+  app.exit(1);
+}
+
+// Pasta de dados separada só em desenvolvimento/testes (nunca no app empacotado).
+if (DEV && process.env.MEU_DECK_USER_DATA) {
+  app.setPath('userData', process.env.MEU_DECK_USER_DATA);
+}
+// O app já se chamou "meu-deck" e "MultiDeck": na primeira abertura como IdleX, a pasta de dados antiga
+// (contas, logins) é renomeada para a nova (só a pasta padrão; a de testes nunca). Se não der (pasta em uso), continua usando a antiga — nada se perde.
+{
+  const keep = legacyUserDataDir(app.getPath('appData'), app.getPath('userData'));
+  if (keep) app.setPath('userData', keep);
+}
+
+// Jogos idle precisam continuar rodando com a janela em segundo plano.
+for (const sw of ['disable-renderer-backgrounding', 'disable-backgrounding-occluded-windows', 'disable-background-timer-throttling']) {
+  app.commandLine.appendSwitch(sw);
+}
+app.enableSandbox();
+
+if (!app.requestSingleInstanceLock()) {
+  app.quit();
+}
+
+let win = null;
+let store = null;
+let accounts = null;
+let monitor = null; // medição de RAM/CPU (evento `metrics`)
+let optimizer = null; // otimização light/full
+let auto = null; // otimização automática pelo limite de RAM
+let extensions = null; // extensões por conta (fase 3)
+let tray = null; // ícone da bandeja (fase 2)
+let pauser = null; // "Pausar tudo" (pause.js): só na memória, não persiste
+let trayKey = '';
+let quitting = false; // app saindo: o X não pergunta e nenhuma conta liga mais (B5)
+let askingClose = false;
+let everShown = false;
+let trayNoticeShown = false; // B1 (rodada 5): aviso de "continua na bandeja" uma vez por sessão
+let trayNotices = 0;
+let quitReady = false; // B2 (rodada 5): as páginas já saíram (ou o prazo acabou); o próximo before-quit deixa sair
+let quitStopping = false;
+const QUIT_STOP_MS = 3_000;
+// rodada 6: alertas do Windows (alerts.js). Só local: Notification do Electron, nada sai da máquina.
+const alerts = new AlertTracker();
+let alertTimer = null;
+const alertLog = []; // últimos avisos (diagnóstico/e2e; no modo de teste só são registrados)
+let liveNotes = []; // referências vivas: o GC não pode recolher a notificação antes do clique
+let trayAlert = false;
+let trayImages = null;
+let windowPlan = null; // retângulo usado ao abrir (diagnóstico/e2e)
+const startTimers = new Set(); // inícios escalonados pendentes (cancelados ao fechar/sair, B5)
+const power = new PowerGuard({
+  start: () => powerSaveBlocker.start('prevent-app-suspension'),
+  stop: (id) => powerSaveBlocker.stop(id),
+});
+const START_GAP_MS = 1_500;
+const UI_LOAD_FALLBACK_MS = 5_000;
+const EXT_FIRST_TICK_MS = 30_000;
+const EXT_TICK_MS = 10 * 60_000;
+
+function isPaused() {
+  return pauser?.paused === true;
+}
+
+function state() {
+  return { config: store.data, status: accounts.snapshot(), extensions: extensions?.info() ?? {}, extensionUpdates: extensions?.updateStatus() ?? null, paused: isPaused() };
+}
+
+/** Pausar tudo / Retomar (botão, bandeja, Ctrl+Shift+P). */
+function togglePause() {
+  pauser?.toggle().catch(() => {});
+}
+
+/** Ações que precisam da página da conta viva recusam durante a pausa. */
+function requireNotPaused() {
+  if (isPaused()) throw new IpcError(PAUSED_ERROR);
+}
+
+function pushState() {
+  if (win && !win.isDestroyed()) win.webContents.send('state', state());
+  syncBackground();
+  syncAlerts();
+}
+
+/** Rodada 6: acompanha as mudanças de status e agenda o próximo aviso (nada durante a pausa). */
+function syncAlerts() {
+  if (!store || !accounts) return;
+  alerts.observe({ config: store.data, status: accounts.snapshot(), paused: isPaused(), now: Date.now() });
+  scheduleAlertFlush();
+}
+
+function scheduleAlertFlush() {
+  clearTimeout(alertTimer);
+  alertTimer = null;
+  const at = alerts.nextFlushAt();
+  if (at === null || quitting) return;
+  alertTimer = setTimeout(flushAlerts, Math.max(0, at - Date.now()));
+  alertTimer.unref?.();
+}
+
+function flushAlerts() {
+  alertTimer = null;
+  if (!store || quitting) return;
+  const settings = alertsSettings(store.data);
+  const names = Object.fromEntries(store.data.accounts.map((a) => [a.id, a.name]));
+  const note = isPaused() ? null : alerts.flush({ now: Date.now(), names, enabled: settings.enabled });
+  if (note) showAlert(note, settings.sound);
+  scheduleAlertFlush();
+}
+
+function showAlert(note, sound) {
+  alertLog.push({ ...note, at: Date.now() });
+  if (alertLog.length > 20) alertLog.shift();
+  // modo de teste e2e: só registra (nenhuma notificação do Windows enquanto a suíte roda)
+  if (isQuiet() || !Notification.isSupported()) return;
+  const n = new Notification({ title: note.title, body: note.body, silent: !sound, icon: trayImage(true) });
+  n.on('click', () => openFromAlert(note.accountId));
+  liveNotes = [...liveNotes.slice(-9), n];
+  n.show();
+}
+
+/** Clique na notificação: abre o IdleX e foca a conta (mesmo caminho do item da bandeja). */
+function openFromAlert(id) {
+  if (!store) return;
+  runTrayAction('account', id);
+}
+
+/** Ícone da bandeja: normal (arquivo) ou com o ponto de alerta (gerado em memória). */
+function trayImage(alert) {
+  trayImages ??= {};
+  if (alert) {
+    if (!trayImages.alert) {
+      const img = nativeImage.createFromBuffer(alertLogoPng(16), { scaleFactor: 1 });
+      img.addRepresentation({ scaleFactor: 2, buffer: alertLogoPng(32) });
+      trayImages.alert = img;
+    }
+    return trayImages.alert;
+  }
+  trayImages.normal ??= nativeImage.createFromPath(path.join(here, '../assets/tray.png'));
+  return trayImages.normal;
+}
+
+function trayModel() {
+  const status = accounts.snapshot();
+  return trayMenuModel(store.data, status, { paused: isPaused(), attention: attentionIds(store.data, status, isPaused()).length });
+}
+
+/** Bandeja e bloqueio de suspensão acompanham o estado (só reconstrói o menu quando algo mudou). */
+function syncBackground() {
+  if (!store || !accounts) return;
+  power.sync(wantPowerBlock({ quitting, paused: isPaused(), configured: runningCount(store.data), live: accounts.runtimes.size }));
+  if (!tray || tray.isDestroyed()) return;
+  const model = trayModel();
+  const key = JSON.stringify(model);
+  if (key === trayKey) return;
+  trayKey = key;
+  tray.setToolTip(model.tooltip);
+  if (model.alert !== trayAlert) {
+    trayAlert = model.alert;
+    tray.setImage(trayImage(trayAlert));
+  }
+  tray.setContextMenu(Menu.buildFromTemplate(model.items.map(trayItem)));
+}
+
+function trayItem(item) {
+  const { action, arg, submenu, ...rest } = item;
+  const out = { ...rest };
+  if (submenu) out.submenu = submenu.map(trayItem);
+  if (action) out.click = () => runTrayAction(action, arg);
+  return out;
+}
+
+function runTrayAction(action, arg) {
+  if (action === 'open') showWindow();
+  else if (action === 'account') {
+    showWindow();
+    if (store.data.accounts.some((a) => a.id === arg && a.running)) {
+      accounts.clearPendingFocus();
+      setFocused(arg);
+      accounts.focusView(arg);
+    }
+  } else if (action === 'toggle-pause') togglePause();
+  else if (action === 'start-all') setAllRunning(true);
+  else if (action === 'stop-all') setAllRunning(false);
+  // I-c (rodada 5): mesmo vindo de um menu nativo, o pedido passa pelo validador do IPC (o clique já é o gesto
+  // que confirma o início com o Windows)
+  else if (action === 'sound') applySettings(validate('settings:update', { audioMode: arg }));
+  else if (action === 'login') applySettings(validate('settings:update', { startWithWindows: !store.data.startWithWindows }));
+  else if (action === 'quit') requestQuit();
+}
+
+/** Tooltip, item de pausa e contas da bandeja (diagnóstico/e2e). */
+function trayInfo() {
+  const model = trayModel();
+  const pause = model.items.find((i) => i.action === 'toggle-pause');
+  return {
+    tooltip: model.tooltip,
+    alert: model.alert,
+    pauseItem: { label: pause.label, enabled: pause.enabled },
+    accounts: model.items.filter((i) => i.action === 'account').map((i) => i.label),
+  };
+}
+
+function createTray() {
+  trayAlert = false;
+  tray = new Tray(trayImage(false));
+  tray.on('click', () => {
+    if (win && !win.isDestroyed() && win.isVisible() && !win.isMinimized()) win.hide();
+    else showWindow();
+  });
+  trayKey = '';
+  syncBackground();
+}
+
+function showWindow() {
+  if (!win || win.isDestroyed()) return;
+  if (!everShown && store.data.window.maximized && !isQuiet()) win.maximize();
+  if (win.isMinimized() && !isQuiet()) win.restore();
+  revealWindow(win, { focus: true }); // modo de teste e2e: showInactive (também tira do minimizado)
+}
+
+function requestQuit() {
+  quitting = true;
+  app.quit();
+}
+
+/** Janela principal minimizada ou escondida → views no estacionamento; de volta → na janela principal. */
+function syncParking() {
+  if (!win || win.isDestroyed() || !accounts) return;
+  if (win.isMinimized() || !win.isVisible()) accounts.park();
+  else accounts.unpark();
+}
+
+/**
+ * M1 (rodada 5): a janela de estacionamento volta para fora de todas as telas quando a configuração de monitores
+ * muda ou quando algo a move (o Windows reposiciona janelas depois de trocar de monitor), e nunca fica em tela
+ * cheia (I-a).
+ */
+function fixParkWindow(park = accounts?.parkWin) {
+  if (!park || park.isDestroyed()) return;
+  if (park.isFullScreen()) park.setFullScreen(false);
+  const fix = parkCorrection(park.getBounds(), screen.getAllDisplays());
+  if (fix) park.setPosition(fix.x, fix.y);
+}
+
+function onDisplaysChanged() {
+  fixParkWindow();
+  // o Windows às vezes mexe nas janelas um pouco depois do evento: confere de novo
+  setTimeout(() => fixParkWindow(), 1_000).unref?.();
+}
+
+/** Janela de estacionamento: fora de todas as telas, sem moldura, não focável, fora da barra de tarefas. */
+function createParkWindow({ width, height }) {
+  const { x, y } = offscreenPosition(screen.getAllDisplays());
+  const park = new BaseWindow({
+    x,
+    y,
+    width,
+    height,
+    show: false,
+    frame: false,
+    focusable: false,
+    skipTaskbar: true,
+    resizable: false,
+    minimizable: false,
+    maximizable: false,
+    hasShadow: false,
+    fullscreenable: false, // I-a (rodada 5): um requestFullscreen da conta não a traz para a tela
+    title: 'IdleX (segundo plano)',
+    icon: APP_ICON,
+    backgroundColor: '#0f1115',
+  });
+  park.setContentSize(width, height);
+  park.setIgnoreMouseEvents(true);
+  park.on('move', () => fixParkWindow(park));
+  park.on('enter-full-screen', () => fixParkWindow(park));
+  return park;
+}
+
+/** Ligar/desligar todas (bandeja). Ligar é escalonado como no início do app. */
+function setAllRunning(on) {
+  store.update((d) => {
+    for (const acc of d.accounts) acc.running = on;
+  });
+  if (on) scheduleStarts(store.data.accounts.filter((a) => !accounts.isRunning(a.id)));
+  else for (const acc of store.data.accounts) accounts.stop(acc.id);
+  refresh();
+}
+
+/** Liga as contas uma a cada START_GAP_MS; timers cancelados se a janela fechar ou o app sair (B5). */
+function scheduleStarts(list) {
+  if (isPaused()) return; // pausado: as contas ligadas no config voltam ao retomar
+  list.forEach((acc, i) => {
+    const t = setTimeout(() => {
+      startTimers.delete(t);
+      if (quitting || !win || win.isDestroyed()) return;
+      const current = store.data.accounts.find((a) => a.id === acc.id); // pode ter mudado nesse meio-tempo
+      if (current?.running) accounts.start(current);
+    }, i * START_GAP_MS);
+    startTimers.add(t);
+  });
+}
+
+function clearStartTimers() {
+  for (const t of startTimers) clearTimeout(t);
+  startTimers.clear();
+}
+
+function applyLoginItem() {
+  const settings = loginItemSettings(store.data.startWithWindows);
+  // Em desenvolvimento não mexe no sistema (registraria o electron.exe); o e2e confere o que seria aplicado.
+  if (!DEV) {
+    for (const old of legacyLoginItemRemovals()) app.setLoginItemSettings(old);
+    app.setLoginItemSettings(settings);
+  } else globalThis.__multideckLoginItem = settings;
+}
+
+/** O X escondeu a janela na bandeja: na 1ª vez da sessão, um aviso perto do relógio (B1, rodada 5). */
+function hideToTray() {
+  if (!win || win.isDestroyed()) return;
+  win.hide();
+  if (trayNoticeShown) return;
+  trayNoticeShown = true;
+  trayNotices++;
+  // modo de teste e2e: conta o aviso, mas não mostra notificação do Windows enquanto a suíte roda
+  if (!isQuiet() && tray && !tray.isDestroyed()) {
+    tray.displayBalloon({ ...trayHiddenNotice(runningCount(store.data)), iconType: 'info', noSound: true });
+  }
+}
+
+/** X da janela: perguntar, bandeja ou sair (config.closeBehavior). */
+function onWindowClose(event) {
+  const decision = decideClose({ closeBehavior: store.data.closeBehavior, quitting });
+  if (decision === 'close') return;
+  event.preventDefault();
+  if (decision === 'tray') hideToTray();
+  else if (decision === 'quit') requestQuit();
+  else askClose();
+}
+
+async function askClose() {
+  if (askingClose || !win || win.isDestroyed()) return;
+  askingClose = true;
+  try {
+    // B3 (rodada 5): fechar pela miniatura da barra de tarefas com a janela minimizada deixaria o diálogo escondido
+    if (win.isMinimized() || !win.isVisible()) showWindow();
+    const { response, checkboxChecked } = await dialog.showMessageBox(win, { ...CLOSE_DIALOG });
+    const { action, remember } = closeAnswer(response, checkboxChecked);
+    if (remember) applySettings(validate('settings:update', { closeBehavior: remember }));
+    if (action === 'tray') hideToTray();
+    else if (action === 'quit') requestQuit();
+  } finally {
+    askingClose = false;
+  }
+}
+
+/** Depois de mudar o config: reaplica o som efetivo em todas as contas e avisa a UI. */
+function refresh() {
+  accounts?.syncAudio(store.data);
+  pushState();
+}
+
+/** Evento main → UI `command` (ex.: { type: 'open-add' }). */
+function sendUiCommand(cmd) {
+  if (win && !win.isDestroyed()) win.webContents.send('command', cmd);
+}
+
+function findAccount(id) {
+  const acc = store.data.accounts.find((a) => a.id === id);
+  if (!acc) throw new IpcError('conta não encontrada');
+  return acc;
+}
+
+function findGroup(id) {
+  const group = store.data.groups.find((g) => g.id === id);
+  if (!group) throw new IpcError('grupo não encontrado');
+  return group;
+}
+
+/** groupId null = sem grupo; senão o grupo precisa existir. */
+function checkGroupRef(groupId) {
+  if (groupId != null) findGroup(groupId);
+}
+
+function setFocused(id) {
+  if (store.data.focusedId === id) return;
+  // gravação adiada: trocar de foco rápido (Ctrl+Tab segurado) não grava o disco a cada troca
+  store.update(
+    (d) => {
+      d.focusedId = id;
+    },
+    { defer: true },
+  );
+  refresh();
+}
+
+const handlers = {
+  'state:get': () => state(),
+
+  'accounts:add': ({ name, url, groupId = null, memLimitMB = store.data.defaultMemLimitMB }) => {
+    if (store.data.accounts.length >= MAX_ACCOUNTS) throw new IpcError('limite de contas atingido');
+    checkGroupRef(groupId);
+    // sem memLimitMB no pedido, a conta nova herda o limite padrão
+    const acc = newAccount({ name, url, groupId, memLimitMB }, store.data.accounts.length);
+    store.update((d) => {
+      d.accounts.push(acc);
+      d.focusedId ??= acc.id;
+    });
+    accounts.start(findAccount(acc.id));
+    refresh();
+    return findAccount(acc.id);
+  },
+
+  'accounts:update': (patch) => {
+    findAccount(patch.id);
+    if ('groupId' in patch) checkGroupRef(patch.groupId);
+    store.update((d) => Object.assign(d.accounts.find((a) => a.id === patch.id), patch));
+    const acc = findAccount(patch.id);
+    if ('memLimitMB' in patch) auto?.resetLimit(acc.id); // limite novo: a automática recomeça do zero
+    if (acc.running && !accounts.isRunning(acc.id)) accounts.start(acc);
+    else if (!acc.running && accounts.isRunning(acc.id)) accounts.stop(acc.id);
+    else accounts.update(acc); // som, zoom/ajuste e URL valem na hora
+    refresh();
+    return acc;
+  },
+
+  'accounts:move': ({ id, index }) => {
+    findAccount(id);
+    if (!moveItem(store.data.accounts, id, index)) throw new IpcError('posição inválida');
+    store.update((d) => {
+      d.accounts = moveItem(d.accounts, id, index);
+    });
+    pushState();
+    return true;
+  },
+
+  'accounts:remove': async ({ id }) => {
+    findAccount(id);
+    extensions?.closeAccount(id); // janelas de extensão desta conta
+    await accounts.stop(id); // espera a página sair, senão ela regravaria dados ao descarregar
+    await accounts.clearData(id); // apaga cookies e dados da conta removida
+    store.update((d) => {
+      d.accounts = d.accounts.filter((a) => a.id !== id);
+      if (d.focusedId === id) d.focusedId = d.accounts[0]?.id ?? null;
+      d.pendingDeletes.push(id); // a pasta da partição é apagada no próximo início
+    });
+    accounts.forget(id);
+    auto?.forget(id);
+    optimizer?.forget(id);
+    refresh();
+    return true;
+  },
+
+  'accounts:reload': ({ id }) => {
+    requireNotPaused();
+    accounts.reload(id);
+    return true;
+  },
+
+  // rodada 3: light = coleta de lixo sem recarregar; full = recria a página na mesma partição
+  'accounts:optimize': ({ id, mode }) => {
+    findAccount(id);
+    requireNotPaused();
+    return optimizer.run(id, mode, 'manual');
+  },
+
+  'accounts:focus': ({ id }) => {
+    findAccount(id);
+    accounts.clearPendingFocus();
+    setFocused(id);
+    return true;
+  },
+
+  // rodada 6 (B8): o mesmo fluxo do menu de contexto, com a confirmação nativa
+  'accounts:clearData': async ({ id }) => {
+    findAccount(id);
+    return { cleared: await confirmClearData(id) };
+  },
+
+  // rodada 6: backup sem credenciais (diálogos de arquivo nativos aqui no main)
+  'settings:export': () => exportBackup(),
+  'settings:import': () => importBackup(),
+
+  'layout:mode': ({ layout }) => {
+    store.update((d) => {
+      d.layout = layout;
+    });
+    pushState();
+    return true;
+  },
+
+  'layout:bounds': (bounds) => {
+    accounts.setBounds(bounds);
+    return true;
+  },
+
+  'layout:viewGroup': ({ groupId }) => {
+    checkGroupRef(groupId);
+    store.update((d) => {
+      d.viewGroupId = groupId;
+      // a conta em foco acompanha o filtro (senão o modo Foco e o som ficariam numa conta escondida)
+      const visible = visibleRunningIds(d);
+      if (visible.length && !visible.includes(d.focusedId)) d.focusedId = visible[0];
+    });
+    refresh();
+    return true;
+  },
+
+  'groups:add': ({ name }) => {
+    if (store.data.groups.length >= MAX_GROUPS) throw new IpcError('limite de grupos atingido');
+    const group = newGroup({ name }, store.data.groups.length);
+    store.update((d) => {
+      d.groups.push(group);
+    });
+    pushState();
+    return findGroup(group.id);
+  },
+
+  'groups:update': (patch) => {
+    findGroup(patch.id);
+    store.update((d) => Object.assign(d.groups.find((g) => g.id === patch.id), patch));
+    pushState();
+    return findGroup(patch.id);
+  },
+
+  'groups:remove': ({ id }) => {
+    findGroup(id);
+    store.update((d) => {
+      d.groups = d.groups.filter((g) => g.id !== id);
+      for (const acc of d.accounts) if (acc.groupId === id) acc.groupId = null;
+      if (d.viewGroupId === id) d.viewGroupId = null;
+    });
+    refresh();
+    return true;
+  },
+
+  // B4 (rodada 5): ligar o início com o Windows pela UI pede confirmação nativa (a UI comprometida não ganha
+  // persistência no logon sem um clique do usuário fora dela)
+  'settings:update': async (patch) => {
+    if (needsLoginConfirm(store.data.startWithWindows, patch)) {
+      const ok = await confirmLoginItem();
+      if (!ok) throw new IpcError('início com o Windows não confirmado');
+    }
+    return applySettings(patch);
+  },
+
+  // "Pausar tudo": fecha as páginas de todas as contas (o config não muda); "Retomar" religa as ligadas
+  'app:pause': async () => {
+    await pauser.pause();
+    return true;
+  },
+  'app:resume': async () => {
+    await pauser.resume();
+    return true;
+  },
+  'app:openFeedback': async () => {
+    await shell.openExternal(FEEDBACK_URL);
+    return true;
+  },
+  'app:copyPix': () => {
+    clipboard.writeText(PIX_CHAVE);
+    return PIX_CHAVE;
+  },
+
+  // ---- extensões (fase 3): a lógica fica em extensions/manager.js
+  'extensions:analyze': (p) => extCall(() => extensions.analyze(p)),
+  'extensions:install': (p) => extCall(() => extensions.install(p)),
+  'extensions:discard': (p) => extCall(() => extensions.discard(p)),
+  'extensions:setEnabled': (p) => extCall(() => extensions.setEnabled(p)),
+  'extensions:update': (p) => extCall(() => extensions.update(p)),
+  'extensions:remove': (p) => extCall(() => extensions.remove(p)),
+  'extensions:checkUpdates': () => extCall(() => extensions.checkUpdates()),
+  'extensions:applyUpdate': (p) => extCall(() => extensions.applyUpdate(p)),
+  'extensions:open': (p) => {
+    requireNotPaused();
+    return extCall(() => extensions.open(p));
+  },
+};
+
+/** Grava configurações já validadas (IPC, bandeja, diálogo de fechar). */
+function applySettings(patch) {
+  store.update((d) => {
+    const { extensionUpdates, ...rest } = patch;
+    Object.assign(d, rest);
+    if (extensionUpdates) d.extensionUpdates = { ...d.extensionUpdates, ...extensionUpdates }; // mantém lastCheck
+  });
+  if ('startWithWindows' in patch) applyLoginItem();
+  refresh();
+  return true;
+}
+
+async function confirmLoginItem() {
+  if (!win || win.isDestroyed()) return false;
+  if (win.isMinimized() || !win.isVisible()) showWindow();
+  const { response } = await dialog.showMessageBox(win, { ...LOGIN_CONFIRM });
+  return response === 0;
+}
+
+/** Erros esperados das extensões voltam com a mensagem para a UI; o resto vira "erro interno". */
+async function extCall(fn) {
+  try {
+    return await fn();
+  } catch (err) {
+    if (err instanceof ExtensionError) throw new IpcError(err.message);
+    throw err;
+  } finally {
+    pushState();
+  }
+}
+
+/** Extensões ligadas na conta que têm página para abrir (botões da célula e menu de contexto). */
+function extensionPagesFor(id) {
+  const info = extensions?.info() ?? {};
+  return store.data.extensions
+    .filter((e) => e.enabledAccounts.includes(id) && info[e.id]?.page)
+    .map((e) => ({ name: info[e.id].shortName || e.name, open: () => extensions.open({ id: e.id, accountId: id }).catch(() => {}) }));
+}
+
+// ---- atalhos, foco por clique e menu de contexto ----
+
+function runShortcut(action) {
+  if (action.type === 'open-add') {
+    win?.webContents.focus(); // o teclado vai para o diálogo, mesmo vindo de dentro de um jogo
+    sendUiCommand({ type: 'open-add' });
+    return;
+  }
+  if (action.type === 'toggle-pause') {
+    togglePause();
+    return;
+  }
+  if (action.type === 'reload') {
+    if (store.data.focusedId) accounts.reload(store.data.focusedId);
+    return;
+  }
+  const target = shortcutTarget(action, store.data);
+  if (!target) return;
+  setFocused(target);
+  accounts.focusView(target); // o teclado vai junto para a conta escolhida
+}
+
+/** before-input-event da UI e de todas as contas: só atalhos reconhecidos são consumidos. */
+function onBeforeInput(event, input) {
+  const action = matchShortcut(input);
+  if (action) {
+    event.preventDefault();
+    runShortcut(action);
+  } else if (input?.isAutoRepeat && matchShortcut({ ...input, isAutoRepeat: false })) {
+    event.preventDefault(); // atalho segurado (ex.: F5): engole a repetição sem agir de novo
+  }
+}
+
+/** "Reiniciar conta" interrompe o jogo por alguns segundos: pede confirmação (auditoria rodada 3, B3). */
+async function confirmRestart(id) {
+  const acc = store.data.accounts.find((a) => a.id === id);
+  if (!acc || !win || win.isDestroyed()) return;
+  const wait = optimizer.manualWait(id, 'full');
+  if (wait > 0) {
+    // B3: intervalo mínimo entre reinícios manuais; avisa em vez de perguntar
+    await showOptimizeError(`Aguarde ${Math.ceil(wait / 1000)} s para reiniciar esta conta de novo.`);
+    return;
+  }
+  const { response } = await dialog.showMessageBox(win, {
+    type: 'question',
+    buttons: ['Reiniciar', 'Cancelar'],
+    defaultId: 1,
+    cancelId: 1,
+    title: 'Reiniciar conta',
+    message: `Reiniciar "${acc.name}" para liberar memória?`,
+    detail: 'O jogo fecha e reabre na mesma página, com o mesmo login. Leva alguns segundos.',
+  });
+  if (response === 0) await optimizer.run(id, 'full', 'manual');
+}
+
+/** Erro legível de uma otimização pedida pelo menu de contexto (o botão da célula mostra o seu na própria UI). */
+async function showOptimizeError(err) {
+  if (!win || win.isDestroyed()) return;
+  const text = typeof err === 'string' ? err : err instanceof IpcError ? err.message : 'Não foi possível otimizar esta conta.';
+  await dialog.showMessageBox(win, { type: 'info', buttons: ['OK'], title: 'Otimização de memória', message: text.charAt(0).toUpperCase() + text.slice(1) });
+}
+
+/** Exporta o backup (backup.js: sem ids, cookies, partições, tokens nem logins) para o arquivo escolhido. */
+async function exportBackup() {
+  if (!win || win.isDestroyed()) return { saved: false };
+  const stamp = new Date().toISOString().slice(0, 10);
+  const { canceled, filePath } = await dialog.showSaveDialog(win, {
+    title: 'Exportar configurações',
+    defaultPath: path.join(app.getPath('documents'), `IdleX-backup-${stamp}.json`),
+    filters: [{ name: 'Backup do IdleX', extensions: ['json'] }],
+  });
+  if (canceled || !filePath) return { saved: false };
+  try {
+    writeFileAtomic(filePath, JSON.stringify(buildBackup(store.data), null, 2));
+  } catch {
+    throw new IpcError('não foi possível gravar o arquivo');
+  }
+  return { saved: true, accounts: store.data.accounts.length };
+}
+
+/** Importa um backup: lê, valida (sanitizeConfig), mostra o resumo e pede confirmação nativa. */
+async function importBackup() {
+  if (!win || win.isDestroyed()) return { imported: false };
+  const { canceled, filePaths } = await dialog.showOpenDialog(win, {
+    title: 'Importar configurações',
+    properties: ['openFile'],
+    filters: [{ name: 'Backup do IdleX', extensions: ['json'] }],
+  });
+  if (canceled || !filePaths?.length) return { imported: false };
+  let raw;
+  try {
+    const st = fs.statSync(filePaths[0]);
+    if (!st.isFile() || st.size > BACKUP_MAX_BYTES) throw new BackupError('arquivo grande demais ou inválido');
+    raw = parseBackup(fs.readFileSync(filePaths[0], 'utf8'));
+  } catch (err) {
+    throw new IpcError(err instanceof BackupError ? err.message : 'não foi possível ler o arquivo');
+  }
+  const preview = planImport(store.data, raw).summary;
+  if (!win || win.isDestroyed()) return { imported: false };
+  const { response } = await dialog.showMessageBox(win, importDialog(preview, path.basename(filePaths[0])));
+  if (response !== 0) return { imported: false };
+  // o config pode ter mudado com o diálogo aberto: planeja de novo sobre o atual
+  const { config, summary } = planImport(store.data, raw);
+  store.update((d) => Object.assign(d, config));
+  const added = new Set(summary.addedIds);
+  scheduleStarts(store.data.accounts.filter((a) => added.has(a.id) && a.running));
+  refresh();
+  const { addedIds, ...rest } = summary;
+  return { imported: true, ...rest };
+}
+
+async function confirmClearData(id) {
+  const acc = store.data.accounts.find((a) => a.id === id);
+  if (!acc || !win || win.isDestroyed()) return false;
+  const { response } = await dialog.showMessageBox(win, {
+    type: 'warning',
+    buttons: ['Cancelar', 'Limpar dados'],
+    defaultId: 0,
+    cancelId: 0,
+    noLink: true,
+    title: 'Limpar dados desta conta',
+    message: `Limpar os dados de "${acc.name}"?`,
+    detail: 'Isso apaga login e progresso local desta conta (cookies, armazenamento e cache). Não dá para desfazer.',
+  });
+  if (response !== 1 || !store.data.accounts.some((a) => a.id === id)) return false;
+  await accounts.clearData(id); // sai da página, limpa e volta para a URL da conta
+  return true;
+}
+
+function showContextMenu(wc, id, params) {
+  const acc = store.data.accounts.find((a) => a.id === id);
+  if (!acc || !win || win.isDestroyed() || wc.isDestroyed()) return;
+  const nav = wc.navigationHistory;
+  const template = contextMenuTemplate({
+    params,
+    canGoBack: nav.canGoBack(),
+    canGoForward: nav.canGoForward(),
+    muted: acc.muted,
+    extensions: extensionPagesFor(id),
+    actions: {
+      back: () => !wc.isDestroyed() && nav.goBack(),
+      forward: () => !wc.isDestroyed() && nav.goForward(),
+      reload: () => accounts.reload(id),
+      copy: (text) => clipboard.writeText(String(text ?? '')),
+      toggleMute: () => {
+        const current = store.data.accounts.find((a) => a.id === id);
+        if (current) handlers['accounts:update']({ id, muted: !current.muted });
+      },
+      edit: () => sendUiCommand({ type: 'edit-account', id }),
+      optimizeLight: () => optimizer.run(id, 'light', 'manual').catch((err) => showOptimizeError(err).catch(() => {})),
+      optimizeFull: () => confirmRestart(id).catch((err) => showOptimizeError(err).catch(() => {})),
+      clearData: () => confirmClearData(id).catch(() => {}),
+    },
+  });
+  Menu.buildFromTemplate(template).popup({ window: win });
+}
+
+const USER_INPUT = new Set(['mouseDown', 'rawKeyDown', 'keyDown']);
+
+/** Ligações de cada webContents de conta (chamado pelo AccountManager ao criar a view). */
+function wireAccountContents(wc, id) {
+  wc.on('before-input-event', onBeforeInput);
+  // Foco por clique: só um clique real do mouse muda a conta em foco. O evento 'focus' não serve:
+  // o Chromium foca sozinho a conta que carrega/recarrega (bug 1 da rodada 2).
+  wc.on('input-event', (_e, input) => {
+    // clique ou tecla: a otimização automática não reinicia uma conta que está sendo usada
+    if (USER_INPUT.has(input.type)) auto?.noteInput(id);
+    if (input.type !== 'mouseDown') return;
+    accounts.clearPendingFocus();
+    if (store.data.accounts.some((a) => a.id === id)) setFocused(id);
+  });
+  wc.on('context-menu', (_e, params) => showContextMenu(wc, id, params));
+  // I-a (rodada 5): tela cheia pedida por uma conta estacionada não traz a janela de estacionamento para a tela
+  wc.on('enter-html-full-screen', () => {
+    if (accounts?.parked) fixParkWindow();
+  });
+}
+
+function createWindow() {
+  const { maximized } = store.data.window;
+  // rodada 6: tamanho e posição lembrados; posição fora de todas as telas → centralizada na principal
+  windowPlan = restoreWindowBounds(store.data.window, screen.getAllDisplays(), screen.getPrimaryDisplay());
+  win = new BrowserWindow({
+    x: windowPlan.x,
+    y: windowPlan.y,
+    width: windowPlan.width,
+    height: windowPlan.height,
+    minWidth: 800,
+    minHeight: 500,
+    show: false,
+    title: 'IdleX',
+    icon: APP_ICON,
+    backgroundColor: '#0f1115',
+    autoHideMenuBar: true,
+    webPreferences: webPrefsForUi(path.join(here, '../preload/ui.cjs')),
+    ...quietWindowOptions(), // modo de teste e2e: nasce fora da tela
+  });
+  hardenUiContents(win.webContents);
+  win.webContents.on('before-input-event', onBeforeInput);
+  win.once('ready-to-show', () => {
+    if (START_HIDDEN) return; // início com o Windows: fica na bandeja até o usuário abrir
+    if (maximized && !isQuiet()) win.maximize();
+    revealWindow(win);
+  });
+  win.on('show', () => {
+    everShown = true;
+  });
+  // segundo plano (fase 2): estaciona as contas ao minimizar/esconder e traz de volta ao restaurar
+  for (const ev of ['minimize', 'restore', 'hide', 'show']) win.on(ev, syncParking);
+  win.on('close', onWindowClose);
+  // B2 (rodada 5): desligar/sair do Windows não emite before-quit; grava o que estava adiado (foco, janela)
+  for (const ev of ['query-session-end', 'session-end']) win.on(ev, () => store?.flush());
+
+  let saveTimer = null;
+  const saveWindow = () => {
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(() => {
+      if (!win || win.isDestroyed()) return; // a janela pode ter fechado antes do timer (win vira null)
+      // retângulo "normal" (o de antes de maximizar), mesmo com a janela maximizada
+      const next = windowToSave({ normalBounds: win.getNormalBounds(), maximized: win.isMaximized(), minimized: win.isMinimized() });
+      if (!next) return;
+      if (isQuiet()) {
+        // modo de teste e2e: a janela está fora da tela de propósito; a posição não é gravada
+        next.x = store.data.window.x;
+        next.y = store.data.window.y;
+      }
+      store.update((d) => {
+        d.window = next;
+      });
+    }, 400);
+  };
+  win.on('resize', saveWindow);
+  win.on('move', saveWindow);
+  win.on('maximize', saveWindow);
+  win.on('unmaximize', saveWindow);
+  win.on('closed', () => {
+    monitor?.stop();
+    clearStartTimers(); // B5: nenhum início atrasado depois de a janela fechar
+    clearTimeout(saveTimer); // nada de gravar posição de uma janela que já fechou
+    accounts?.close();
+    accounts?.unpark();
+    win = null;
+  });
+
+  win.loadFile(path.join(here, '../renderer/index.html'));
+}
+
+app.on('web-contents-created', (_e, wc) => {
+  wc.on('will-attach-webview', (event) => event.preventDefault()); // S12: nada de <webview>
+  // M1 (rodada 4): página de fundo/remote criada pelo Electron para extensões não abre janelas nem navega para fora
+  if (isExtensionBackgroundContents(wc)) hardenExtensionBackground(wc);
+});
+
+app.on('second-instance', () => showWindow());
+
+/** Apaga as pastas das contas removidas antes que qualquer sessão delas seja aberta nesta execução. */
+function purgeRemovedPartitions() {
+  const left = store.data.pendingDeletes.filter((id) => {
+    try {
+      fs.rmSync(path.join(app.getPath('userData'), 'Partitions', `acct-${id}`), { recursive: true, force: true });
+      return false;
+    } catch {
+      return true; // tenta de novo no próximo início
+    }
+  });
+  if (left.length !== store.data.pendingDeletes.length) {
+    store.update((d) => {
+      d.pendingDeletes = left;
+    });
+  }
+}
+
+app.whenReady().then(() => {
+  // Sem menu padrão do Electron: tira atalhos como Ctrl+Shift+I (ferramentas de desenvolvedor) e Ctrl+R da UI.
+  Menu.setApplicationMenu(null);
+  // S5: os jogos veem um Chrome comum, sem "IdleX/x" nem "Electron/x".
+  app.userAgentFallback = cleanUserAgent(app.userAgentFallback);
+  configureSession(session.defaultSession);
+  // rodada 6: as notificações do Windows saem com o nome do app (o instalador usa o mesmo AppUserModelID)
+  if (process.platform === 'win32') app.setAppUserModelId(APP_USER_MODEL_ID);
+  if (QUIET_E2E) {
+    // além da tela mais à direita, depois da área da janela de estacionamento
+    const p = offscreenPosition(screen.getAllDisplays());
+    enableQuietWindows({ x: p.x + 4_000, y: p.y });
+  }
+  store = new ConfigStore(app.getPath('userData'));
+  store.load();
+  purgeRemovedPartitions();
+  createWindow();
+  accounts = new AccountManager({
+    win,
+    onChange: pushState,
+    getConfig: () => store.data,
+    onContents: wireAccountContents,
+    // só contas com alguma extensão ligada esperam a sessão ficar pronta
+    prepare: (id) => (extensions?.enabledFor(id).length || extensions?.hasLoaded(id) ? extensions.prepare(id) : null),
+    createParkWindow,
+  });
+  if (START_HIDDEN) accounts.park(); // as contas já nascem estacionadas
+  createTray();
+  applyLoginItem();
+  for (const ev of ['display-added', 'display-removed', 'display-metrics-changed']) screen.on(ev, onDisplaysChanged); // M1
+  if (DEV) {
+    // só em desenvolvimento/e2e: estado do segundo plano para os testes conferirem
+    globalThis.__multideckBackground = () => ({
+      parked: accounts.parked,
+      refocused: accounts.lastRefocusId ?? null,
+      power: power.active,
+      paused: isPaused(),
+      sampling: monitor?.running === true,
+      trayNotices,
+      park: accounts.parkWin && !accounts.parkWin.isDestroyed() ? { bounds: accounts.parkWin.getBounds(), fullscreenable: accounts.parkWin.isFullScreenable() } : null,
+      tray: tray && !tray.isDestroyed() ? { tooltip: trayInfo().tooltip } : null,
+      trayMenu: tray && !tray.isDestroyed() ? trayInfo() : null,
+      windowPlan,
+    });
+    // rodada 6: avisos registrados, o rastreador (o e2e encurta os intervalos) e o clique de uma notificação
+    globalThis.__multideckAlerts = {
+      log: () => alertLog.map((n) => ({ ...n })),
+      tracker: alerts,
+      click: (i) => openFromAlert(alertLog[i]?.accountId),
+    };
+  }
+  extensions = new ExtensionManager({
+    dir: path.join(app.getPath('userData'), 'extensions'),
+    getConfig: () => store.data,
+    updateConfig: (mutator) => store.update(mutator),
+    sessionFor: (id) => accounts.sessionFor(id),
+    isRunning: (id) => accounts.isRunning(id),
+    reloadAccount: (id) => accounts.reload(id),
+    getWin: () => (win && !win.isDestroyed() ? win : null),
+    onChange: pushState,
+    isPaused,
+  });
+  extensions.start();
+  // atualizações: pastas observadas (fs.watch) + tique a cada 10 min; a loja só 1×/dia, com extensão da loja
+  // instalada e fora da pausa (sem extensão da loja = nenhuma rede, S1)
+  const extTick = () => extensions?.tick();
+  const firstTick = setTimeout(extTick, EXT_FIRST_TICK_MS);
+  firstTick.unref?.();
+  setInterval(extTick, EXT_TICK_MS).unref?.();
+  startResources();
+  pauser = new PauseController({
+    stopViews: () => {
+      extensions?.closeAll(); // janelas de páginas de extensão também saem
+      return accounts.pause(); // mesmo caminho do desligar: espera o pagehide de cada jogo
+    },
+    allowStarts: () => accounts.resume(),
+    stopSampling: () => monitor?.stop(),
+    startSampling: () => monitor?.start(),
+    clearStarts: clearStartTimers,
+    scheduleStarts,
+    getConfig: () => store.data,
+    onChange: pushState,
+  });
+  registerIpc(ipcMain, () => win?.webContents, handlers);
+
+  // Liga as contas aos poucos para não sobrecarregar a máquina nem o servidor do jogo, e só depois de a UI
+  // carregar: assim a UI já mandou o layout e cada jogo nasce no seu retângulo (e a UI é sempre a 1ª página).
+  let started = false;
+  const startAccounts = () => {
+    if (started || quitting || !win || win.isDestroyed()) return;
+    started = true;
+    scheduleStarts(store.data.accounts.filter((a) => a.running));
+  };
+  win.webContents.once('did-finish-load', startAccounts);
+  const fallback = setTimeout(() => {
+    startTimers.delete(fallback);
+    startAccounts();
+  }, UI_LOAD_FALLBACK_MS); // não depende só do evento
+  startTimers.add(fallback);
+});
+
+/** Medição a cada 2 s, otimização manual e automática (contrato da rodada 3). */
+function startResources() {
+  optimizer = new Optimizer({
+    getContents: (id) => accounts.contentsOf(id),
+    recreate: (id) => accounts.recreate(id),
+    measure: (id) => monitor.measure(id),
+    onResult: (id, record) => {
+      accounts.setOptimization(id, record);
+      if (record.reason === 'manual') auto.recordManual(id, record.mode, record.at);
+    },
+  });
+  auto = new AutoOptimizer({
+    run: (id, mode, reason) => optimizer.run(id, mode, reason),
+    isBusy: (id) => optimizer.isBusy(id),
+    setNote: (id, note) => accounts.setAutoNote(id, note),
+  });
+  monitor = new ResourceMonitor({
+    getMetrics: () => app.getAppMetrics(),
+    getContents: () => accounts.contentsEntries(),
+    getLimits: () => Object.fromEntries(store.data.accounts.map((a) => [a.id, a.memLimitMB])),
+    cores: os.availableParallelism(),
+    onSample: (snap) => {
+      if (win && !win.isDestroyed()) win.webContents.send('metrics', snap);
+      auto.onSample(snap);
+    },
+  });
+  monitor.start();
+}
+
+app.on('before-quit', (event) => {
+  quitting = true; // o X deixa fechar; nenhuma conta liga mais (B5)
+  clearStartTimers();
+  clearTimeout(alertTimer); // sair (as contas fecham) não vira aviso de queda
+  monitor?.stop();
+  store?.flush();
+  extensions?.closeAll();
+  extensions?.stopWatching();
+  accounts?.close();
+  accounts?.unpark();
+  power.sync(false);
+  // páginas de uma pausa recém-pedida ainda saindo também são esperadas
+  if (quitReady || !accounts || (accounts.runtimes.size === 0 && !pauser?.closing)) return;
+  // B2 (rodada 5): espera as páginas saírem (pagehide/IndexedDB dos jogos gravam ao sair), no máximo QUIT_STOP_MS
+  event.preventDefault();
+  if (quitStopping) return;
+  quitStopping = true;
+  Promise.race([Promise.all([accounts.stopAll(), pauser?.stopping]), new Promise((r) => setTimeout(r, QUIT_STOP_MS))])
+    .catch(() => {})
+    .finally(() => {
+      quitReady = true;
+      store?.flush();
+      app.quit();
+    });
+});
+app.on('will-quit', () => {
+  if (tray && !tray.isDestroyed()) tray.destroy();
+  tray = null;
+});
+app.on('window-all-closed', () => app.quit());

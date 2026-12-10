@@ -1,0 +1,144 @@
+# Progresso — quadro do agente mestre
+
+## Rodada 7 — 2026-12-10 (atualização de extensões + IdleX + release 1.0.0)
+
+**Feito**
+- Atualização de extensões: pasta local reaplicada sozinha quando muda (com revisão se pedir permissão/host novo);
+  extensão da loja só avisa que há versão nova (nunca atualiza sozinha).
+- App renomeado para **IdleX** (`idlex`, AppUserModelID `IdleX`, UA do login Google `IdleX/1.0`).
+  Pasta de dados `MultiDeck`/`meu-deck` (ou a provisória) → `IdleX` sem perder contas/sessões (`src/main/migrate.js`; uma pasta
+  nova vazia criada antes da migração vai para o lado). Item de início com o Windows com o nome novo; os itens
+  antigos são removidos. O limpador de UA também tira `IdleX/x` e o nome provisório da mesma rodada (com espaço); o nome provisório foi
+  trocado porque já existia outro produto com ele.
+- Ícone novo e original (janelas empilhadas + "X" de duas hastes, degradê da UI): `src/main/icon.js` gera SVG, PNG 16–512 e
+  `.ico` multi-tamanho sem dependências (`npm run icons`). Usado na janela (barra de tarefas em dev deixa de mostrar
+  o ícone do Electron), bandeja, notificações, logo da barra de ferramentas e instalador/executável.
+- Instalador: electron-builder (NSIS, `npm run dist`) → `app/dist/IdleX-Setup.exe`; sem auto-update, sem
+  publicação, sem assinatura; fuses RunAsNode/NODE_OPTIONS/inspect desligados e só carrega o app.asar; `scripts/dist.js`
+  grava RELEASE = true, confere no app.asar e volta para dev. O `win-unpacked` abriu e fechou normalmente.
+- Repositório público preparado (sem git): `.gitignore`, `LICENSE` (MIT), `README.md` novo, CLAUDE.md neutro;
+  relatórios de estudo de terceiros ficam fora do repositório.
+
+**Pendências**: assinatura de código (SmartScreen avisa); testar instalação real e o início com o Windows no app
+instalado; validar Evo Assistente no jogo real.
+
+
+## Rodada 6 — 2026-12-10 (noite, testes enxutos a pedido do usuário)
+
+**Feito**: correções da auditoria do segundo plano (monitor novo, popups só após clique, marca de build no lugar
+de isPackaged, sair esperando o jogo gravar); **Pausar tudo**; extensão própria **Evo Assistente** para o Evolution
+Idle (estudo do jogo, fora do repositório público: termos proíbem bots → modo
+"Assistente + Auto-Farm oficial", ação só com clique); alertas do Windows/bandeja; Limpar dados no editar conta;
+janela lembrada; backup de configurações sem credenciais; correção de bug antigo (offline voltava a "online").
+Atalho "MultiDeck" na Área de Trabalho; projeto levado para Documentos\MultiDeck.
+**Testes**: Vitest 451/451 · Playwright 57/57 · check-security ok.
+**Pendências**: validar Evo Assistente no jogo real (7 pontos em extensoes/evo-assistente.md); conferir notificação
+real do Windows; instalador; auditoria completa das rodadas 6 (feita só revisão do mestre).
+
+
+## Rodada 5 — 2026-12-09 (fase 2: segundo plano + restos da auditoria 3)
+
+**Medição**: minimizado, o rAF caía para ~1/s; com o estacionamento (views numa janela própria fora da tela,
+não focável) fica em 144/s; setInterval sempre 10/s. Escondido/bandeja e `--hidden` também mantêm o ritmo.
+**Feito**: estacionamento, bandeja (ícone "M", status por conta, ligar/desligar todas, som, iniciar com o Windows,
+sair), fechar no X (perguntar/bandeja/sair, lembrar), diálogo ⚙ Configurações, powerSaveBlocker com contas ligadas.
+Auditoria 3: pressão global 1×/60 s, full automática pela RAM do frame principal e máx. 3/dia, intervalo manual
+(10 s/30 s), regra CDP no check-security, timers/popups limpos ao sair, histórico de quedas preservado.
+Modo silencioso de e2e (janelas fora da tela, sem roubar foco) a pedido do usuário; nunca no app empacotado.
+**Teste real (usuário)**: jogo continuou rodando com a janela minimizada — confirmado.
+**Testes**: Vitest 356/356 · Playwright 47/47 (silencioso) · check-security ok.
+**Pendências**: auditoria rápida em andamento; E2E do teclado (M1); fase 4: extensões próprias.
+
+
+## Rodada 4 — 2026-12-09 (nome MultiDeck, login Google, extensões)
+
+**Feito**
+- App renomeado para **MultiDeck** (pasta de dados migrada) e visual novo (logo, paleta azul-violeta).
+- Login com Google: UA próprio só em accounts.google.com — confirmado pelo usuário.
+- Extensões (adiantadas da fase 3 a pedido do usuário): instalação pela loja ou .crx, CRX3 com assinatura do
+  desenvolvedor e da Web Store conferidas, unzip endurecido, liga/desliga por conta, hosts bloqueados por extensão,
+  camada de compatibilidade (chrome.windows/tabs.create) e botão para abrir a página da extensão na conta.
+- Análise de extensões de terceiros (relatório interno, fora do repositório público): /hunt 1.0.31 instalar com ressalvas
+  (telemetria anônima → bloqueada por padrão); Rotom Sniper 1.5.10 com ressalvas sérias (bot de mercado: risco de
+  ban, gasto sem confirmação, innerHTML com nomes de jogadores, canal postMessage sem autenticação).
+**Auditoria** ([rodada-4-extensoes.md](auditorias/rodada-4-extensoes.md)): 1 alto (manifest truncado escondia permissões) e 1 médio (MV2/janelas de fundo) corrigidos, baixos corrigidos ou documentados.
+**Teste real (usuário)**: /hunt e Rotom Sniper instalados e funcionando no pokeidle.io.
+**Testes**: Vitest 304/304 · Playwright 43/43 (1 instável por janela real aberta, passou 3/3 isolado) · check-security ok.
+**Pendências**: restos da auditoria 3 (B1, B2, B3 intervalo, B4, B5); jogo rodando com janela minimizada (fase 2); download pela loja com rede real; extensões próprias (fase 4).
+
+
+## Rodada 3 — 2026-12-09 (pedido do usuário para a 1ª versão; teste real: pokeidle.io)
+
+**Feito**: RAM/CPU por conta e total do app (a cada 2 s); otimização leve sem recarregar (CDP com allowlist de
+2 comandos; sonda 793 → 24 MB) e completa (recria a conta, mesmo login); limite de RAM por conta e padrão global
+com otimização automática (light → full só com a conta parada → aviso de limite baixo); preservação de página,
+zoom, som, grupo, ordem, limite, posição, foco e login após otimizar e reabrir o app. Ao reabrir o app a conta
+abre a URL configurada (decisão do mestre).
+**Agentes**: dev-core + dev-ui em paralelo; qa-testes (10 E2E novos, nenhum bug); seguranca (0 altos, 2 médios).
+Mestre corrigiu M1, M2, B6 e parte do B3 ([rodada-3.md](auditorias/rodada-3.md)).
+**Teste real (usuário)**: deck aberto com pokeidle.io; login com Google bloqueado como "navegador não seguro" → corrigido com UA próprio só no login do Google; usuário confirmou que funcionou.
+**Testes**: Vitest 209/209 · Playwright 36/36 · check-security ok.
+**Pendências (rodada 4)**: B1 pressão global 1×/60 s, B2 teto de reinícios automáticos, B3 intervalo manual,
+B4 regra CDP no check-security, B5 timers ao sair, E2E do teclado (M1); botão Limpar dados na UI; teste real 24 h
+no pokeidle.io; manter o jogo rodando com a janela minimizada (fase 2).
+
+
+## Rodada 2 — 2026-12-09 (fase 1: uso do dia a dia)
+
+**Como foi distribuída**
+1. Mestre fixou o contrato UI ↔ main em ARQUITETURA.md (estado, 7 canais novos, evento `command`, comportamentos).
+2. dev-core (main/preload/testes) e dev-ui (renderer/shared) em paralelo, sem arquivos em comum.
+3. qa-testes (14 testes ponta a ponta novos) e seguranca (auditoria) em paralelo. Os dois foram interrompidos
+   por limite de uso da API e retomados de onde pararam.
+4. Mestre revisou, decidiu as ambiguidades e corrigiu os achados.
+
+**Feito**
+- Grupos (criar, renomear, recolher, filtrar a grade, remover), reordenar contas (arrastar, Alt+↑/↓),
+  editar conta (nome, URL, cor, grupo), zoom −/+ e "Ajustar", modo de som (foco/todas/nenhuma),
+  atalhos com o foco dentro do jogo, foco por clique, menu de contexto, sem menu padrão do Electron.
+- **Bug 1 (qa-testes)**: o foco mudava sozinho quando uma conta carregava → foco agora só por clique real.
+- **Auditoria** ([rodada-2.md](auditorias/rodada-2.md)): 0 altos, 3 médios, 8 baixos. Corrigidos: UA identificava
+  o app (S5), popup podia virar página falsa de login, "Limpar dados" não limpava de verdade e a pasta da conta
+  removida ficava no disco, cópia de links `javascript:`, gravação a cada troca de foco, id no arraste,
+  travas extras contra depuração, testes S13/S17, status preso em "carregando".
+
+**Testes**
+| Suíte | Resultado |
+|---|---|
+| `npm test` (Vitest) | 108/108 ✅ |
+| `npm run test:e2e` (Playwright + Electron) | 26/26 ✅ (correções da auditoria repetidas 3× sem instabilidade) |
+| `npm run check:security` | ok ✅ (regras S5/S18 provadas com arquivo de sondagem) |
+
+**Pendências**
+- Botão "Limpar dados" na UI; checagem estática ainda simples para S1/S11/S12; validação de tamanho antes do
+  processamento no IPC (baixo impacto).
+- Ainda não testado com um jogo real — próximo passo depende do usuário escolher o jogo.
+- Textos da UI ainda fixos em português (i18n é da fase 2).
+
+**Próxima rodada proposta**: fechar a fase 1 (botão Limpar dados, teste real de 24 h com o jogo escolhido) e abrir a
+fase 2 pelo segundo plano/bandeja e notificações.
+
+
+## Rodada 1 — 2026-12-09
+
+**Feito**
+- Estudo de comportamento de apps do mesmo tipo (relatórios internos, fora do repositório público).
+- Documentos: ARQUITETURA, SEGURANCA (25 requisitos testáveis), ROADMAP, agentes em `.claude/agents/`.
+- App `app/` (Electron 45.6.2): contas isoladas, Grade/Foco, status e recuperação, config atômica.
+
+**Testes**
+| Suíte | Resultado |
+|---|---|
+| `npm test` (Vitest) | 25/25 ✅ |
+| `npm run test:e2e` (Playwright + Electron) | 6/6 ✅ — S6 isolamento de cookies, S12/S16 jogo não vê o app, S14 popups/file://, S1 zero rede (+ teste de controle), layout |
+| `npm run check:security` | ok ✅ |
+
+**Notas para os próximos agentes**
+- A captura `docs/img/ui-grade.png` mostra só a UI; os jogos são views nativas sobrepostas e não aparecem nela.
+
+**Pendências / decisões abertas (do usuário)**
+- Nome definitivo do app (hoje "meu-deck"; resolvido na rodada 7: IdleX).
+- Qual jogo é o alvo principal (para testes reais da fase 1 e a primeira extensão da fase 4).
+
+**Próxima rodada proposta**: restante da fase 1 — edição de conta, grupos, zoom, atalhos, som, menu de contexto
+(dev-ui e dev-core em paralelo, arquivos separados), depois auditoria `seguranca` e testes `qa-testes`.

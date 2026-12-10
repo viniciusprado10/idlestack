@@ -1,0 +1,82 @@
+# Roadmap do IdleX
+
+Mantido pelo agente `mestre`. Cada item tem dono (agente) e critério de pronto. Requisitos `Sn` em [SEGURANCA.md](SEGURANCA.md).
+Base: inventário de 53 funcionalidades comuns em decks multi-conta — 13 essenciais, 28 úteis,
+12 de monetização/engajamento (todas cortadas).
+
+## Fase 0 — Estudo ✅ (2026-12-09)
+
+- [x] Estudo de comportamento de apps do mesmo tipo (relatórios internos, fora do repositório público) — mestre
+- [x] Arquitetura, requisitos de segurança, definição dos agentes — mestre
+
+## Fase 1 — Núcleo multi-conta (MVP)
+
+- [x] Esqueleto Electron 45: janela, preload mínimo, CSP, IPC validado — dev-core
+- [x] Uma `WebContentsView` por conta, partição `persist:acct-<uuid>` (S6) — dev-core
+- [x] Layout Grade (colunas automáticas) e Foco, calculado no renderer — dev-ui
+- [x] Status por conta e recuperação automática (falha de rede, queda, travamento) — dev-core
+- [x] Config com gravação atômica e backup — dev-core
+- [x] Testes: 208 unitários + 36 ponta a ponta + checagem estática (situação após a rodada 2) — qa-testes + mestre
+- [x] Editar conta (nome, URL, cor, grupo) e reordenar por arrastar (e Alt+↑/↓) — dev-ui (rodada 2)
+- [x] Grupos de contas, recolher/expandir, filtrar a grade por grupo — dev-core + dev-ui (rodada 2)
+- [x] Zoom manual por conta e "Ajustar" à célula — dev-core + dev-ui (rodada 2)
+- [x] Atalhos que funcionam com o foco dentro do jogo: Ctrl+1…9, Ctrl+Tab, F5/Ctrl+R, Ctrl+N — dev-core (rodada 2)
+- [x] Som: só a conta em foco / todas / nenhuma — dev-core (rodada 2)
+- [x] Menu de contexto da conta (voltar, avançar, recarregar, copiar, som, editar, limpar dados) — dev-core (rodada 2)
+- [x] Auditoria de segurança da rodada 2 + correções (M1–M3, B1–B7, I1, I3, I4) — seguranca + mestre ([relatório](auditorias/rodada-2.md))
+- [x] RAM/CPU por conta, otimização leve/completa, limite de RAM com otimização automática, preservação da configuração — rodada 3
+- [x] Restos da auditoria 3 (B1–B5, I1–I3) — dev-core (rodada 5); E2E do teclado (M1) pendente
+- [x] Botão "Limpar dados" também no diálogo de editar conta (rodada 6) — também na UI (hoje só no menu de contexto, que o jogo pode suprimir) — dev-ui
+- [ ] Teste real: 4 contas de um jogo real por 24 h — usuário + mestre
+
+**Pronto quando**: usar 4 contas de um jogo real por 24 h sem intervenção, todos os testes verdes.
+
+## Fase 2 — Uso diário
+
+- [x] Segundo plano: estacionamento fora da tela (rAF minimizado 1/s → 144/s), bandeja, fechar (perguntar/bandeja/sair), iniciar com o Windows (--hidden), bloqueio de suspensão — dev-core (rodada 5)
+- [ ] Iniciar com o Windows (desligado por padrão, `--hidden`) (S24) — dev-core
+- [ ] Recarregar ao voltar da suspensão / quando a internet volta — dev-core
+- [ ] Notificações do Windows (conta caiu, voltou) e histórico de eventos/uptime por conta — dev-core + dev-ui
+- [ ] CPU/RAM por conta e "reiniciar a conta" — dev-core
+- [ ] Tela de configurações + tela "O que sai deste computador" (S2) — dev-ui
+- [ ] i18n com chaves estáveis (pt-BR, en) — dev-ui
+- [ ] Backup/exportação cifrada com senha (S10) — dev-core
+- [ ] Instalador (electron-builder) com fuses (S19), sem regra de firewall (S20), downloads restritos (S15) — dev-core
+
+## Fase 3 — Recursos avançados (todos opcionais, desligados por padrão)
+
+- [ ] Cofre de logins: safeStorage + senha mestra, preenchimento só por clique em host exato (S7–S9) — dev-core + seguranca
+- [ ] Detector de "deslogado" e de texto na tela (watchers) via isolated world — dev-core
+- [ ] Alertas por Discord/Telegram com credenciais do próprio usuário (opt-in) — dev-core
+- [x] Extensões Chrome por conta: loja/arquivo, verificação CRX3 com assinaturas, relatório de permissões, hosts bloqueados, compatibilidade de service worker, botão da página da extensão — dev-extensoes (rodada 4, adiantada a pedido do usuário)
+- [x] /hunt e Rotom Sniper testados pelo usuário no pokeidle.io real — [ ] pendente: download pela loja com rede real — usuário + mestre
+- [ ] Userscripts por conta (como extensões MV3 sintéticas; valores em `chrome.storage`, não no localStorage do jogo) — dev-extensoes
+
+- [x] Pausar tudo (botão, Ctrl+Shift+P, bandeja) — rodada 6
+- [x] Alertas do Windows e bandeja de atenção, janela lembrada, backup de configurações sem credenciais — rodada 6
+- [x] Instalador (IdleX-Setup.exe, NSIS) com AppUserModelID 'IdleX' e `build-flags release` — rodada 7
+
+## Fase 4 — Extensões próprias de automação (Chrome + deck)
+
+- [ ] Kit base MV3 compartilhado: content script ISOLATED, `storage.local`, `runtime` para mensagens, popup/opções; sem `windows`, `sidePanel`, `notifications`, código remoto — dev-extensoes
+- [x] Evo Assistente (Evolution Idle): painel de Digimons, rota por atributo/nível, "Ir e farmar" com Auto-Farm oficial, avaliador de mercado — falta validar no jogo real
+- [ ] Primeira extensão para um jogo escolhido pelo usuário: ações com ritmo humano, liga/desliga por conta, registro do que fez (S25) — dev-extensoes
+- [ ] Testes com páginas falsas do jogo em 127.0.0.1 — qa-testes
+
+> Aviso: automatizar ações pode violar os termos de uso de alguns jogos e levar a banimento. Cada extensão
+> deve vir desligada por padrão e o usuário decide em quais jogos usar.
+
+## Lançamento 1.0 (rodada 7)
+
+- [x] Atualização de extensões: pasta reaplicada sozinha (revisão se pedir mais), loja só avisa versão nova
+- [x] Nome público **IdleX**, migração da pasta de dados e do início com o Windows
+- [x] Ícone original (SVG → PNG 16–512 → .ico) na janela, bandeja, notificações e instalador
+- [x] Instalador NSIS `IdleX-Setup.exe` (`npm run dist`), sem auto-update e sem telemetria
+- [x] Repositório público: README, LICENSE MIT, .gitignore sem material de terceiros
+- [ ] Assinatura de código (evita o aviso do SmartScreen) — usuário
+- [ ] Publicar no GitHub (repositório + Release com o Setup) — usuário
+
+## Fora do escopo (decidido)
+
+Licença/VIP, anúncios, banners de jogos, megafone, votação TopIdle, mascote, minijogos, pesquisas, telemetria,
+modo "Leve" (shared texture), lives Twitch/Kick, temas múltiplos.

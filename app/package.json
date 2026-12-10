@@ -1,0 +1,72 @@
+{
+  "name": "idlex",
+  "productName": "IdleX",
+  "version": "1.0.0",
+  "description": "Navegador multi-conta para jogos idle, com contas isoladas e sem telemetria",
+  "author": "IdleX contributors",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "main": "src/main/main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "vitest run",
+    "test:e2e": "playwright test",
+    "check:security": "node scripts/check-security.js",
+    "icons": "node scripts/make-icon.js",
+    "dist": "node scripts/dist.js"
+  },
+  "build": {
+    "appId": "IdleX",
+    "productName": "IdleX",
+    "copyright": "Copyright (c) IdleX contributors",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "package.json",
+      "src/**/*"
+    ],
+    "asar": true,
+    "compression": "normal",
+    "publish": null,
+    "electronFuses": {
+      "runAsNode": false,
+      "enableNodeOptionsEnvironmentVariable": false,
+      "enableNodeCliInspectArguments": false,
+      "onlyLoadAppFromAsar": true
+    },
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.ico",
+      "executableName": "IdleX"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": "always",
+      "createStartMenuShortcut": true,
+      "shortcutName": "IdleX",
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico",
+      "deleteAppDataOnUninstall": false,
+      "artifactName": "IdleX-Setup.${ext}",
+      "differentialPackage": false
+    }
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.2",
+    "electron": "^45.6.2",
+    "electron-builder": "^26.18.0",
+    "vitest": "^5.1.2"
+  }
+}

@@ -1,0 +1,140 @@
+# IdleX
+
+Navegador multi-conta para **jogos idle de navegador**, para Windows. Cada conta roda isolada (cookies, login e
+dados próprios), todas lado a lado numa grade ou uma de cada vez, e o app continua rodando minimizado ou na bandeja.
+Código aberto, sem telemetria: nada sai do seu computador além do tráfego dos próprios jogos.
+
+**Baixar:** [viniciusprado10.github.io/idlex](https://viniciusprado10.github.io/idlex) · **Feedback e bugs:** [Issues](https://github.com/viniciusprado10/idlex/issues/new/choose)
+
+<!-- Coloque aqui uma captura de tela do app, por exemplo:
+![IdleX com quatro contas na grade](docs/img/sua-captura.png)
+-->
+
+## Principais funcionalidades
+
+- **Multi-conta de verdade**: cada conta numa partição isolada do Chromium (cookies, localStorage, cache e login
+  separados). Grupos de contas, modos Grade e Foco, zoom por conta, som só da conta em foco (ou todas/nenhuma).
+- **RAM e CPU por conta** e do app inteiro, atualizados em tempo real.
+- **Otimização de memória**: leve (libera cache sem recarregar o jogo) e completa; **automática** quando a conta
+  passa do limite de RAM que você definir (por conta ou padrão).
+- **Roda minimizado ou na bandeja** sem o jogo desacelerar. Fechar no X pode perguntar, ir para a bandeja ou sair.
+  Opção de **iniciar com o Windows** (escondido na bandeja, religando as contas que estavam ligadas).
+- **Pausar tudo** (botão, menu da bandeja ou **Ctrl+Shift+P**): fecha os jogos sem desligar as contas, para liberar o
+  PC; **Retomar** abre tudo de novo.
+- **Alertas** do Windows quando uma conta cai, trava ou fica sem conexão (e quando volta), com ícone de atenção na
+  bandeja.
+- **Backup** das configurações (contas, grupos, layout) **sem credenciais**: logins e cookies nunca vão no arquivo.
+- **Extensões do Chrome (MV3) por conta**: pela Chrome Web Store (link ou ID), arquivo `.crx` ou pasta
+  descompactada. Extensão de pasta é **atualizada automaticamente** quando a pasta muda (pede revisão se passar a pedir
+  mais permissões); extensão da loja só **avisa** quando há versão nova — você revisa e atualiza.
+- **Login com Google** funciona nas contas (o Google recusa navegadores embutidos; o app se identifica só nas páginas
+  de login do Google, e os jogos continuam vendo um Chrome comum).
+
+## Como instalar
+
+1. Baixe o `IdleX-Setup.exe` na aba **Releases** deste repositório.
+2. Execute. O instalador não é assinado digitalmente, então o Windows SmartScreen pode mostrar
+   "O Windows protegeu o computador". Clique em **Mais informações → Executar assim mesmo**.
+3. Escolha a pasta (instala só para o seu usuário, sem pedir administrador). O instalador cria atalhos no menu
+   Iniciar e na Área de Trabalho.
+
+Os dados ficam em `%APPDATA%\IdleX`. Desinstalar o app não apaga essa pasta (suas contas continuam lá se você
+reinstalar). Quem usava as versões de desenvolvimento com o nome antigo (MultiDeck) tem a pasta migrada sozinha na
+primeira abertura.
+
+## Como rodar a partir do código
+
+Precisa do [Node.js](https://nodejs.org/) (versão atual) e do npm.
+
+```bash
+cd app
+npm install
+npm start
+```
+
+Outros comandos (em `app/`):
+
+```bash
+npm test               # testes unitários (Vitest)
+npm run test:e2e       # ponta a ponta com o Electron real e jogos falsos locais (Playwright)
+npm run check:security # varredura estática dos requisitos de segurança
+npm run icons          # regera os ícones a partir do desenho em src/main/icon.js
+npm run dist           # gera o instalador do Windows em app/dist/
+```
+
+## Adicionar contas e configurar
+
+- **+ Conta** (ou Ctrl+N): dê um nome, cole o endereço do jogo e, se quiser, escolha um grupo e um limite de RAM.
+  Faça o login do jogo dentro da célula da conta; ele fica salvo só naquela conta.
+- Ligue/desligue cada conta pela lista lateral. Clique com o botão direito dentro do jogo para recarregar, otimizar
+  a memória, silenciar, editar a conta ou **limpar os dados dela** (apaga cookies e login só daquela conta).
+- **Grade/Foco** no topo; **+ Grupo** para separar contas (ex.: principais e secundárias).
+- **⚙ Configurações**: o que fazer ao fechar no X, iniciar com o Windows, alertas, verificação de extensões da
+  loja e backup (Exportar/Importar).
+
+## Extensões
+
+1. Abra **🧩 Extensões**.
+2. Instale de um destes jeitos:
+   - **Loja**: cole o link da extensão na Chrome Web Store ou o ID dela e clique em **Analisar**;
+   - **Arquivo .crx…**;
+   - **Pasta…**: extensão descompactada (modo desenvolvedor). Quando os arquivos da pasta mudam, o app reaplica a
+     extensão sozinho.
+3. Leia o relatório (permissões, sites que ela acessa, avisos) e escolha se algum site deve ser bloqueado para ela.
+4. **Toda extensão vem desligada.** Ligue-a em cada conta onde você quer usá-la.
+
+Extensões da loja são verificadas 1× por dia (se a opção estiver ligada) e a versão nova aparece em 🧩 Extensões
+para você revisar; nada é atualizado sozinho.
+
+## Evo Assistente
+
+Extensão própria, incluída neste repositório, para o Evolution Idle World: painel na página com seus Digimons,
+sugestão de caçadas/áreas por nível, atributo e elemento, e ações **só com o seu clique** (ex.: "Ir e farmar"
+usando o Auto-Farm do próprio jogo). Funciona no IdleX e no Chrome. Instale pela opção **Pasta…** apontando
+para `extensoes/evo-assistente`. Detalhes, limites e o aviso sobre os termos do jogo em
+[extensoes/evo-assistente/README.md](extensoes/evo-assistente/README.md).
+
+## Segurança e privacidade
+
+- **Sem telemetria**, sem analytics, sem anúncios, sem ID de máquina. O app não tem servidor.
+- O único tráfego próprio é opcional e ligado a extensões: baixar uma extensão da Chrome Web Store quando você pede
+  e, se a opção estiver ligada, consultar 1× por dia se as extensões da loja têm versão nova.
+- Logins, cookies e senhas ficam só no seu computador, cifrados pelo Chromium, cada conta numa partição isolada.
+- O app distribuído recusa porta de depuração e inspetor do Node; os jogos não veem que estão num app Electron.
+- Requisitos e testes de segurança em [docs/SEGURANCA.md](docs/SEGURANCA.md); arquitetura em
+  [docs/ARQUITETURA.md](docs/ARQUITETURA.md).
+
+## Aviso
+
+Automatizar ações em jogos pode violar os termos de uso deles e levar à suspensão da conta. O uso de extensões e
+automação é **por sua conta e risco**. O IdleX não é afiliado, associado nem endossado por nenhum jogo ou
+empresa de jogos; os nomes de jogos citados pertencem aos seus donos.
+
+## Apoie o projeto (doação via Pix)
+
+Se o IdleX te ajuda, você pode apoiar o desenvolvimento com um Pix de qualquer valor:
+
+- **Chave Pix (CNPJ)**: `54146155000160`
+
+A chave é da empresa do autor (serviços de TI). Doação é voluntária e não dá acesso a nada extra: o app é e continua
+gratuito.
+
+## Licença
+
+[MIT](LICENSE) © IdleX contributors.
+
+---
+
+## English (short)
+
+**IdleX** is a free, open-source multi-account browser for idle browser games on Windows (Electron). Each
+account runs in its own isolated Chromium partition; you get per-account RAM/CPU, light/full memory optimization
+(automatic above a RAM limit), tray/minimized operation, "pause all" (Ctrl+Shift+P), Windows alerts, a backup without
+credentials, per-account Chrome (MV3) extensions from the Web Store or a local folder, and Google sign-in.
+No telemetry: nothing leaves your computer except the games' own traffic.
+
+- **Install**: download `IdleX-Setup.exe` from **Releases**. The installer is not code-signed, so
+  SmartScreen may warn you: click **More info → Run anyway**.
+- **Run from source**: `cd app && npm install && npm start` (Node.js required).
+- **Disclaimer**: automating games may break their terms of service; use at your own risk. Not affiliated with any
+  game. Licensed under [MIT](LICENSE).

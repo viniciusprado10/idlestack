@@ -1,0 +1,22 @@
+{
+  "manifest_version": 3,
+  "name": "Evo Assistente",
+  "version": "0.3.0",
+  "description": "Assistente para Evolution Idle World: lista e avalia seus Digimons, sugere caçadas e anota o mercado. Ações só com o seu clique.",
+  "permissions": ["storage"],
+  "host_permissions": ["https://evolutionidleworld.com.br/*"],
+  "action": { "default_title": "Evo Assistente", "default_popup": "src/popup.html" },
+  "content_scripts": [
+    {
+      "matches": ["https://evolutionidleworld.com.br/*"],
+      "js": ["src/protocolo.js", "src/pagina.js"],
+      "run_at": "document_start",
+      "world": "MAIN"
+    },
+    {
+      "matches": ["https://evolutionidleworld.com.br/*"],
+      "js": ["src/logica/regras.js", "src/logica/rota.js", "src/logica/mercado.js", "src/logica/estado.js", "src/logica/wiki.js", "src/wiki.js", "src/painel.js", "src/conteudo.js"],
+      "run_at": "document_start"
+    }
+  ]
+}

@@ -1,0 +1,31 @@
+# Material de estudo local (de terceiros ou sobre apps de terceiros): nunca versionar
+re/
+docs/re/
+docs/jogos/
+docs/extensoes/analise-terceiros.md
+
+# Dependências, builds e resultados de teste
+node_modules/
+dist/
+out/
+test-results/
+playwright-report/
+blob-report/
+*.log
+
+# Ferramentas locais
+.claude/
+.vscode/
+.idea/
+
+# Extensões baixadas (CRX/ZIP) e chaves
+*.crx
+*.zip
+*.pem
+
+# Sistema
+Thumbs.db
+desktop.ini
+.DS_Store
+.env
+.env.*

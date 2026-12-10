@@ -1,0 +1,179 @@
+// Verificações estáticas de segurança (S3, S5, S11, S12, S18, S22). Falha com código 1 se algo aparecer.
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { buildFlagsSource } from '../src/main/build.js';
+
+const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'src');
+
+// Regras com `code: true` ignoram linhas que são só comentário (comentário não faz mal) — mas as EXCEÇÕES
+// (`except`) são sempre linhas de código exatas, ancoradas do início ao fim: um comentário nunca as satisfaz
+// (B5 da rodada 5).
+
+const RULES = [
+  { id: 'S3', re: /MachineGuid|HardwareConfig|wmic|getmac|machineId|node-machine-id/i, msg: 'identificador de máquina' },
+  // única exceção: troca do UA restrita por filtro às páginas de login do Google (mesma linha)
+  { id: 'S5', re: /^(?!.*GOOGLE_LOGIN_URLS).*(onBeforeSendHeaders|setUserAgent)/, msg: 'alteração de cabeçalho/UA' },
+  // o UA só pode ser tocado para LIMPAR: a mesma linha precisa passar por cleanUserAgent
+  { id: 'S5', re: /^(?!.*cleanUserAgent).*userAgentFallback/, msg: 'UA alterado sem cleanUserAgent' },
+  // S18 em tempo de execução: o main precisa recusar depuração no app empacotado
+  { id: 'S18', re: /ELECTRON_RUN_AS_NODE\s*=|NODE_OPTIONS\s*=/, msg: 'variável de depuração definida pelo app' },
+  { id: 'S11', re: /cookies\.get|document\.cookie|localStorage|indexedDB/, msg: 'leitura de dados da conta', allow: ['renderer/'] },
+  // extensions/manager.js: só a janela da página de extensão, com webPrefsForExtensionPage (S12/S27)
+  { id: 'S12', re: /new (BrowserWindow|WebContentsView|BaseWindow)\(/, msg: 'janela/view criada fora dos módulos permitidos', allow: ['main/main.js', 'main/accounts.js', 'main/extensions/manager.js'] },
+  // S26: a única rede própria é o download da loja, e só pela sessão em memória de download.js
+  { id: 'S26', re: /\.fetch\(/, msg: 'fetch fora do módulo de download de extensões', allow: ['main/extensions/download.js'] },
+  { id: 'S26', re: /clients2\.google\.com/, msg: 'destino da loja citado fora de download.js', allow: ['main/extensions/download.js', 'renderer/index.html' /* só o texto que avisa o usuário */] },
+  // S27: extensão sempre sem acesso a file:// e nunca na sessão padrão
+  { id: 'S27', re: /allowFileAccess:\s*true|defaultSession\.extensions/, msg: 'extensão com acesso a arquivos ou na sessão padrão' },
+  // B5 (auditoria rodada 4): outras formas de rede própria e a sessão padrão disfarçada
+  { id: 'S26', re: /\bhttps?\.get\(|\bhttps?\.request\(|http2\.connect|\btls\.connect\(|\bnet\.connect\(|\bnet\.createConnection\(|\bdgram\b|XMLHttpRequest|new EventSource\(|sendBeacon\(/, msg: 'rede própria fora de download.js', allow: ['main/extensions/download.js'] },
+  { id: 'S27', re: /fromPartition\(\s*(['"`])\1\s*\)|defaultSession\.(loadExtension|extensions)|fromPartition\(\s*\)/, msg: 'sessão padrão (fromPartition vazio) com extensões' },
+  // CDP (B4 da rodada 3): depurador só no otimizador, com a allowlist fechada de métodos
+  { id: 'S18', re: /\.debugger\.(attach|sendCommand)\(/, msg: 'CDP fora de optimizer.js', allow: ['main/optimizer.js'] },
+  // S11 (B4 da rodada 3): qualquer menção ao depurador (wc.debugger, wc['debugger'], { debugger: d }, Reflect.get)
+  // ou a sendCommand fica só no otimizador. Única exceção: o NOME da permissão 'debugger' na lista de perigos
+  // das extensões (linha só com o texto, em manifest.js).
+  { id: 'S11', re: /\bdebugger\b|\bsendCommand\b/, msg: 'depurador (CDP) fora de optimizer.js', allow: ['main/optimizer.js'], except: { 'main/extensions/manifest.js': /^\s*'debugger',\s*$/ } },
+  // S11: métodos CDP que LEEM a página/conta não aparecem em lugar nenhum (nem no otimizador)
+  { id: 'S11', re: /['"`](Runtime|Network|Storage|DOMStorage|IndexedDB|Page|Target)\.[A-Za-z]/, msg: 'método CDP de leitura' },
+  // modo de teste e2e "quieto" (quiet.js): a variável só é lida na expressão de quietModeEnabled (junto de
+  // dev === true), e só o main.js liga o modo, dentro de if (QUIET_E2E) (ver também os blocos no fim)
+  {
+    id: 'S18',
+    re: /MULTIDECK_E2E_HIDDEN/,
+    code: true,
+    msg: 'modo de teste e2e fora de quietModeEnabled',
+    except: { 'main/quiet.js': /^ {2}return dev === true && env\?\.MULTIDECK_E2E_HIDDEN === '1';$/ },
+  },
+  {
+    id: 'S18',
+    re: /enableQuietWindows\(/,
+    code: true,
+    msg: 'modo de teste e2e ligado fora do main.js',
+    except: {
+      'main/quiet.js': /^export function enableQuietWindows\(pos\) \{$/,
+      'main/main.js': /^ {4}enableQuietWindows\(\{ x: p\.x \+ 4_000, y: p\.y \}\);$/,
+    },
+  },
+  // M3 (rodada 5): "é desenvolvimento?" só por isDevBuild (build.js). app.isPackaged e process.defaultApp
+  // sozinhos não guardam nada: aparecem só na linha do DEV do main.js e na função de build.js.
+  {
+    id: 'S18',
+    re: /isPackaged|defaultApp/,
+    code: true,
+    msg: 'isPackaged/defaultApp fora de isDevBuild (use DEV)',
+    except: {
+      'main/main.js': /^const DEV = isDevBuild\(\{ release: RELEASE, isPackaged: app\.isPackaged, defaultApp: process\.defaultApp \}\);$/,
+      'main/build.js': /^export function isDevBuild\(\{ release, isPackaged, defaultApp \}\) \{$|^ {2}return release === false && isPackaged === false && defaultApp === true;$/,
+    },
+  },
+  {
+    id: 'S18',
+    re: /MEU_DECK_USER_DATA/,
+    code: true,
+    msg: 'pasta de dados de teste fora da guarda DEV',
+    except: { 'main/main.js': /^if \(DEV && process\.env\.MEU_DECK_USER_DATA\) \{$|^ {2}app\.setPath\('userData', process\.env\.MEU_DECK_USER_DATA\);$/ },
+  },
+  { id: 'S27', re: /loadExtension\(/, msg: 'loadExtension fora do gerenciador de extensões', allow: ['main/extensions/manager.js'] },
+  { id: 'S12', re: /nodeIntegration:\s*true|contextIsolation:\s*false|sandbox:\s*false|webSecurity:\s*false/, msg: 'webPreferences fraco' },
+  { id: 'S18', re: /^(?!.*DEBUG_SWITCHES).*(remote-debugging-port['"]\s*,|appendSwitch\(\s*['"](remote-debugging|inspect)|inspect-brk)/, msg: 'porta de depuração (a lista DEBUG_SWITCHES do main é a que BLOQUEIA)' },
+  { id: 'S22', re: /\beval\(|new Function\(|innerHTML\s*=|insertAdjacentHTML/, msg: 'execução/injeção de HTML ou código' },
+  // única exceção: download da Chrome Web Store por ação do usuário (S26), com destinos fixos e testados
+  { id: 'S1', re: /\bfetch\(|net\.request|https?\.request\(|new WebSocket\(/, msg: 'rede própria do app', allow: ['main/extensions/download.js'] },
+];
+
+function walk(dir) {
+  return fs.readdirSync(dir, { withFileTypes: true }).flatMap((d) => {
+    const p = path.join(dir, d.name);
+    return d.isDirectory() ? walk(p) : /\.(c?js|mjs|html)$/.test(d.name) ? [p] : [];
+  });
+}
+
+/** Linha que é só comentário (//, /*, * de bloco). */
+function isCommentLine(line) {
+  return /^\s*(\/\/|\/\*|\*)/.test(line);
+}
+
+/** Texto sem as linhas de comentário e sem comentários no fim da linha (` // ...`), para as checagens de bloco. */
+export function codeText(text) {
+  return text
+    .split('\n')
+    .filter((l) => !isCommentLine(l))
+    .map((l) => l.replace(/\s+\/\/\s.*$/, ''))
+    .join('\n');
+}
+
+/** Lê os fontes de src/ como [{ rel, text }]. */
+export function loadSources(dir = root) {
+  return walk(dir).map((file) => ({ rel: path.relative(dir, file).replaceAll('\\', '/'), text: fs.readFileSync(file, 'utf8') }));
+}
+
+/** Todas as verificações; devolve a lista de problemas (vazia = ok). */
+export function checkSources(files) {
+  const problems = [];
+  const byRel = new Map(files.map((f) => [f.rel, f.text]));
+  for (const { rel, text } of files) {
+    text.split('\n').forEach((raw, i) => {
+      const line = raw.replace(/\r$/, '');
+      for (const r of RULES) {
+        if (r.allow?.some((a) => rel.startsWith(a))) continue;
+        if (r.code && isCommentLine(line)) continue;
+        if (r.except?.[rel]?.test(line)) continue;
+        if (r.re.test(line)) problems.push(`${r.id} ${rel}:${i + 1} ${r.msg}: ${line.trim()}`);
+      }
+    });
+  }
+
+  // B5: em extensions/manager.js toda janela nova precisa usar webPrefsForExtensionPage
+  {
+    const rel = 'main/extensions/manager.js';
+    const text = codeText(byRel.get(rel) ?? '');
+    const windows = (text.match(/new BrowserWindow\(/g) ?? []).length;
+    const prefs = (text.match(/webPreferences:\s*webPrefsForExtensionPage\(/g) ?? []).length;
+    if (windows !== prefs) problems.push(`S12 ${rel}: ${windows} new BrowserWindow e ${prefs} webPrefsForExtensionPage`);
+  }
+
+  // Modo de teste e2e e M3 (rodada 5), sempre sobre o código sem comentários:
+  // - DEV vem de isDevBuild com RELEASE, isPackaged e defaultApp reais; QUIET_E2E vem de quietModeEnabled com DEV;
+  // - a única chamada de enableQuietWindows fica dentro de `if (QUIET_E2E) {`;
+  // - a recusa de depuração (S18) vale sempre que não for DEV;
+  // - build-flags.js é exatamente o que o empacotamento gera (RELEASE true ou false, nada calculado).
+  {
+    const rel = 'main/main.js';
+    const text = codeText(byRel.get(rel) ?? '');
+    const calls = text.match(/enableQuietWindows\(/g) ?? [];
+    const guarded = text.match(/if \(QUIET_E2E\) \{[^}]*enableQuietWindows\(/g) ?? [];
+    if (calls.length !== 1 || guarded.length !== 1) problems.push(`S18 ${rel}: enableQuietWindows precisa aparecer uma vez, dentro de if (QUIET_E2E)`);
+    if (!/^const DEV = isDevBuild\(\{ release: RELEASE, isPackaged: app\.isPackaged, defaultApp: process\.defaultApp \}\);$/m.test(text)) {
+      problems.push(`S18 ${rel}: DEV precisa vir de isDevBuild({ release: RELEASE, isPackaged: app.isPackaged, defaultApp: process.defaultApp })`);
+    }
+    if (!/^import \{ RELEASE \} from '\.\/build-flags\.js';$/m.test(text)) problems.push(`S18 ${rel}: RELEASE precisa vir de ./build-flags.js`);
+    if (!/^const QUIET_E2E = quietModeEnabled\(\{ dev: DEV, env: process\.env \}\);$/m.test(text)) {
+      problems.push(`S18 ${rel}: QUIET_E2E precisa vir de quietModeEnabled({ dev: DEV, env: process.env })`);
+    }
+    const userData = text.match(/MEU_DECK_USER_DATA/g) ?? [];
+    if (userData.length !== 2 || !/^if \(DEV && process\.env\.MEU_DECK_USER_DATA\) \{\n {2}app\.setPath\('userData', process\.env\.MEU_DECK_USER_DATA\);\n\}$/m.test(text)) {
+      problems.push(`S18 ${rel}: MEU_DECK_USER_DATA só no bloco if (DEV && …) { app.setPath(…) }`);
+    }
+    if (!/^if \(\n {2}!DEV &&\n {2}\(DEBUG_SWITCHES\.some/m.test(text)) problems.push(`S18 ${rel}: a recusa de depuração precisa valer com !DEV`);
+    if (/\b(DEV|QUIET_E2E|RELEASE)\s*=[^=]/.test(text.replace(/^const (DEV|QUIET_E2E) = .*$/gm, ''))) {
+      problems.push(`S18 ${rel}: DEV/QUIET_E2E/RELEASE redefinidos`);
+    }
+  }
+  {
+    const rel = 'main/build-flags.js';
+    const text = byRel.get(rel);
+    if (text !== buildFlagsSource(false) && text !== buildFlagsSource(true)) problems.push(`S18 ${rel}: conteúdo diferente do gerado por scripts/build-flags.js`);
+  }
+  return problems;
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
+  const problems = checkSources(loadSources());
+  if (problems.length) {
+    console.error(problems.join('\n'));
+    process.exit(1);
+  }
+  console.log('check-security: ok');
+}
