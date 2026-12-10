@@ -1,6 +1,6 @@
 # Gera o instalador do IdleStack a partir do código público, nos servidores do GitHub, e publica na release.
 # Qualquer pessoa pode conferir que o IdleStack-Setup.exe da release saiu deste código:
-#   gh attestation verify IdleStack-Setup.exe --repo viniciusprado10/idlex
+#   gh attestation verify IdleStack-Setup.exe --repo viniciusprado10/idlestack
 # Actions fixadas por SHA de commit (o comentário diz a versão); o Dependabot propõe as novas.
 # `npm run dist` falha se os fuses do IdleStack.exe empacotado divergirem do package.json (scripts/dist.js).
 # Dispara ao enviar uma tag vX.Y.Z (a versão do app/package.json precisa ser a mesma).

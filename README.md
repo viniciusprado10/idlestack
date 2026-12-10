@@ -5,7 +5,7 @@ dados próprios), todas lado a lado numa grade ou uma de cada vez, e o app conti
 Código aberto, sem telemetria: além do tráfego dos próprios jogos, só consultas opcionais de versão nova (veja
 [o que sai daqui](#segurança-e-privacidade)).
 
-**Baixar:** [viniciusprado10.github.io/idlex](https://viniciusprado10.github.io/idlex) · **Feedback e bugs:** [Issues](https://github.com/viniciusprado10/idlex/issues/new/choose)
+**Baixar:** [viniciusprado10.github.io/idlestack](https://viniciusprado10.github.io/idlestack) · **Feedback e bugs:** [Issues](https://github.com/viniciusprado10/idlestack/issues/new/choose)
 
 <!-- Coloque aqui uma captura de tela do app, por exemplo:
 ![IdleStack com quatro contas na grade](docs/img/sua-captura.png)
@@ -114,7 +114,7 @@ para `extensoes/evo-assistente`. Detalhes, limites e o aviso sobre os termos do 
 - **Sem telemetria**, sem analytics, sem anúncios, sem ID de máquina. O app não tem servidor.
 - **O que sai daqui** além dos sites que você abre nas contas (tudo desligável no ⚙, nada com o IdleStack pausado):
   - **Versão nova do IdleStack** (ligado por padrão): 1× por dia, um `GET` sem cookies para
-    `api.github.com/repos/viniciusprado10/idlex/releases/latest`. Avisa "IdleStack X disponível" com **Atualizar
+    `api.github.com/repos/viniciusprado10/idlestack/releases/latest`. Avisa "IdleStack X disponível" com **Atualizar
     agora**, **Depois** e **Ver novidades** (página de releases no seu navegador). Nada é baixado nem instalado
     sozinho: só com o clique em "Atualizar agora" o IdleStack baixa do GitHub (sem cookies; só `github.com` e os
     servidores de arquivos do GitHub, `*.githubusercontent.com` de assets) o `IdleStack-Setup.exe` e o `.sha256`,

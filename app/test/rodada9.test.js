@@ -77,9 +77,9 @@ describe('atualização com pergunta (S34)', () => {
     expect(strictVersion('1.0.2')).toBe('1.0.2');
     for (const bad of ['01.0.0', '1.0', '1.0.0-beta', 'v1.0.0', '1.0.0/../x', 1]) expect(() => strictVersion(bad)).toThrow();
     const s = updateSources('1.0.2');
-    expect(s.installer).toBe('https://github.com/viniciusprado10/idlex/releases/download/v1.0.2/IdleStack-Setup.exe');
+    expect(s.installer).toBe('https://github.com/viniciusprado10/idlestack/releases/download/v1.0.2/IdleStack-Setup.exe');
     expect(s.sha).toBe(`${s.installer}.sha256`);
-    expect(s.api).toBe('https://api.github.com/repos/viniciusprado10/idlex/releases/tags/v1.0.2');
+    expect(s.api).toBe('https://api.github.com/repos/viniciusprado10/idlestack/releases/tags/v1.0.2');
     expect(() => updateSources('1.0.2', { testServer: 'http://evil.test:1' })).toThrow();
     expect(INSTALLER_ARGS).toEqual(['--updated', '/S', '--force-run']);
   });

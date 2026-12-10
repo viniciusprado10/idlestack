@@ -7,7 +7,7 @@ O IdleStack guarda logins de jogos e de contas Google no seu computador. Levamos
 **Não abra uma Issue pública** para falhas de segurança. Use o canal privado do GitHub:
 
 1. Vá em **Security → Report a vulnerability** neste repositório
-   ([link direto](https://github.com/viniciusprado10/idlex/security/advisories/new)).
+   ([link direto](https://github.com/viniciusprado10/idlestack/security/advisories/new)).
 2. Descreva o problema, como reproduzir e o impacto (por exemplo: uma conta lê a sessão de outra, uma extensão
    acessa o login do Google, o app envia dados para fora).
 
@@ -27,12 +27,12 @@ A partir da versão 1.0.1, o `IdleStack-Setup.exe` das releases é gerado pelo G
 baixou saiu deste código:
 
 ```
-gh attestation verify IdleStack-Setup.exe --repo viniciusprado10/idlex
+gh attestation verify IdleStack-Setup.exe --repo viniciusprado10/idlestack
 ```
 
 Cada release também traz o SHA-256 do instalador. Baixe só pela página de
-[Releases](https://github.com/viniciusprado10/idlex/releases) ou pelo
-[site oficial](https://viniciusprado10.github.io/idlex/). Qualquer outro lugar não é oficial.
+[Releases](https://github.com/viniciusprado10/idlestack/releases) ou pelo
+[site oficial](https://viniciusprado10.github.io/idlestack/). Qualquer outro lugar não é oficial.
 
 ## Versões com suporte
 

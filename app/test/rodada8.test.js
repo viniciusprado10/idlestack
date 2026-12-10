@@ -153,9 +153,9 @@ describe('achados 6 e 7: confirmação nativa e atualização automática por pa
 
 describe('achado 4: aviso de versão nova (S34)', () => {
   it('URL da API sai do REPO_URL; o botão abre a página fixa', () => {
-    expect(releasesApiUrl()).toBe('https://api.github.com/repos/viniciusprado10/idlex/releases/latest');
+    expect(releasesApiUrl()).toBe('https://api.github.com/repos/viniciusprado10/idlestack/releases/latest');
     expect(() => releasesApiUrl('https://evil.test/a/b')).toThrow();
-    expect(RELEASES_URL).toBe('https://github.com/viniciusprado10/idlex/releases/latest');
+    expect(RELEASES_URL).toBe('https://github.com/viniciusprado10/idlestack/releases/latest');
   });
 
   it('versões e resposta', () => {
