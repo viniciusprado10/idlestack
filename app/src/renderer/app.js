@@ -1,5 +1,6 @@
 import { bestColumns, fitZoom } from '../shared/layout.js';
 import { originLabel } from '../shared/origin.js';
+import { liveCellLabel, parseChannels } from '../shared/live.js';
 import {
   ACCOUNT_COLORS,
   COLOR_LABELS,
@@ -395,6 +396,7 @@ function buildCell(id) {
       el('span', { class: 'cell-name' }),
       // rodada 8: endereço atual (vem do main; a página não controla esta barra)
       el('small', { class: 'origin' }),
+      el('small', { class: 'live-note', role: 'status', hidden: true }), // contas live: canal atual e estado
       el('small', { class: 'st' }),
       el('small', { class: 'dl-note', role: 'status', hidden: true }),
       el('span', { class: 'usage', hidden: true },
@@ -456,6 +458,11 @@ function updateCell(cell, acc) {
   setText(originEl, label);
   originEl.classList.toggle('insecure', Boolean(label) && origin?.secure !== true);
   setAttr(originEl, 'title', label ? (origin?.secure ? `Endereço atual da conta: ${origin.host} (conexão https)` : 'Endereço atual sem https: não digite senhas aqui') : null);
+  const live = st === 'paused' ? null : state.status[acc.id]?.live ?? null;
+  const liveEl = cell.querySelector('.live-note');
+  setHidden(liveEl, !live);
+  setText(liveEl, liveCellLabel(live));
+  liveEl.className = `live-note st-${live?.state ?? 'none'}`;
   const dl = state.status[acc.id]?.downloadBlocked ?? null;
   const dlEl = cell.querySelector('.dl-note');
   setHidden(dlEl, !dl);
@@ -870,7 +877,15 @@ function openAccountDialog(id = null) {
   $('#account-clear-status').hidden = true;
   $('#account-clear').disabled = false;
   formAccount.elements.namedItem('name').value = acc ? acc.name : '';
-  formAccount.elements.namedItem('url').value = acc ? acc.url : '';
+  formAccount.elements.namedItem('url').value = acc && acc.kind !== 'live' ? acc.url : '';
+  // tipo: escolhido só na criação; conta live edita a lista de canais
+  for (const r of formAccount.elements.namedItem('kind')) {
+    r.checked = r.value === (acc?.kind === 'live' ? 'live' : 'game');
+    r.disabled = !!acc;
+  }
+  $('#account-channels').value = acc?.kind === 'live' ? acc.channels.join('\n') : '';
+  $('#channels-error').hidden = true;
+  syncAccountKind();
   setColor(acc ? acc.color : defaultColor(cfg().accounts.length));
   // Conta nova entra no grupo que está na grade, se houver.
   fillGroupSelect(acc ? acc.groupId : effectiveViewGroup(cfg()));
@@ -881,9 +896,37 @@ function openAccountDialog(id = null) {
   formAccount.elements.namedItem('name').focus();
 }
 
+function accountKind() {
+  return [...formAccount.elements.namedItem('kind')].find((r) => r.checked)?.value === 'live' ? 'live' : 'game';
+}
+
+/** Mostra o endereço (jogo) ou a lista de canais (live). */
+function syncAccountKind() {
+  const live = accountKind() === 'live';
+  $('#account-url-label').hidden = live;
+  formAccount.elements.namedItem('url').required = !live;
+  $('#account-live').hidden = !live;
+}
+for (const r of formAccount.elements.namedItem('kind')) r.addEventListener('change', syncAccountKind);
+
+/** Canais do diálogo validados; erro aparece no campo. */
+function checkChannels() {
+  const { channels, invalid } = parseChannels($('#account-channels').value);
+  const msg = invalid.length ? `Canal inválido: ${invalid.slice(0, 3).join(', ')}` : channels.length ? '' : 'Informe ao menos um canal.';
+  $('#channels-error').textContent = msg;
+  $('#channels-error').hidden = !msg;
+  return msg ? null : channels;
+}
+
 formAccount.addEventListener('submit', async (e) => {
   e.preventDefault();
   const data = new FormData(formAccount);
+  const live = accountKind() === 'live';
+  const channels = live ? checkChannels() : null;
+  if (live && !channels) {
+    $('#account-channels').focus();
+    return;
+  }
   const values = {
     name: String(data.get('name') || ''),
     url: String(data.get('url') || ''),
@@ -900,10 +943,13 @@ formAccount.addEventListener('submit', async (e) => {
     if (editingId) {
       const acc = findAcc(editingId);
       if (!acc) throw new Error('A conta não existe mais.');
-      const patch = accountPatch(acc, values, groupsOf());
-      if (patch) await deck.updateAccount(patch);
+      const patch = accountPatch(acc, live ? { ...values, url: '' } : values, groupsOf());
+      const channelsChanged = live && channels.join('\n') !== (acc.channels ?? []).join('\n');
+      if (patch || channelsChanged) await deck.updateAccount({ ...(patch ?? { id: acc.id }), ...(channelsChanged ? { channels } : {}) });
     } else {
-      const acc = await deck.addAccount(values.name.trim(), values.url.trim(), values.groupId);
+      const acc = live
+        ? await deck.addLiveAccount(values.name.trim(), channels, values.groupId)
+        : await deck.addAccount(values.name.trim(), values.url.trim(), values.groupId);
       // o grupo já vai na criação; cor e limite de RAM (se diferentes dos padrões) seguem num update
       const patch = acc?.id
         ? accountPatch(acc, { color: values.color, groupId: values.groupId, memLimitMB: values.memLimitMB }, groupsOf())

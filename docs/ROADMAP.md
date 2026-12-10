@@ -92,4 +92,12 @@ Base: inventário de 53 funcionalidades comuns em decks multi-conta — 13 essen
 ## Fora do escopo (decidido)
 
 Licença/VIP, anúncios, banners de jogos, megafone, votação TopIdle, mascote, minijogos, pesquisas, telemetria,
-modo "Leve" (shared texture), lives Twitch/Kick, temas múltiplos.
+modo "Leve" (shared texture), lives Twitch, clique automático do bônus da Kick (termos proíbem), temas múltiplos.
+
+## Rodada 11 — Lives da Kick
+
+- [x] Conta do tipo "Live (Kick)": canais em ordem, URL montada no main, sem som por padrão, troca quando offline,
+  estado na célula, "Pausar tudo" (S37)
+- [ ] Qualidade mínima de vídeo (160p) sem automação de clique — avaliar
+- [ ] Pontos lidos da página / painel de tempo assistido — avaliar (sem bônus automático)
+- [ ] Release com as lives

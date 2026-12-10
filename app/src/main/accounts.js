@@ -3,6 +3,7 @@ import { WebContentsView, session, webContents } from 'electron';
 import { accountPartition, configureSession, hardenAccountContents, originInfo, popupAllowed, recreateUrl, useGoogleLoginUserAgent, webPrefsForAccount } from './security.js';
 import { fitZoom } from '../shared/layout.js';
 import { effectiveMuted } from './behavior.js';
+import { watchLive } from './live.js';
 
 export const RETRY_MS = [5_000, 15_000, 30_000, 60_000];
 const CRASH_WINDOW_MS = 10 * 60_000;
@@ -29,7 +30,7 @@ export class AccountManager {
    * getConfig(): config atual (para o som efetivo);
    * onContents(wc, id): chamado uma vez por webContents de conta criado (atalhos, foco, menu).
    */
-  constructor({ win, onChange, getConfig, onContents, prepare, createParkWindow }) {
+  constructor({ win, onChange, getConfig, onContents, prepare, createParkWindow, live = {} }) {
     this.win = win;
     this.onChange = onChange;
     this.getConfig = getConfig ?? (() => null);
@@ -51,6 +52,9 @@ export class AccountManager {
     this.closed = false; // app saindo: nenhuma conta liga mais (auditoria rodada 3, B5)
     this.paused = false; // "Pausar tudo": nenhuma view nasce até resume() (ver pause.js)
     this.pauseFocusId = null; // conta que tinha o teclado ao pausar: recebe de volta ao religar
+    // contas "Live (Kick)": base das URLs (só os e2e de desenvolvimento trocam) e tempos da rotação (live.js)
+    this.liveBase = live.base ?? undefined;
+    this.liveTimings = live.timings ?? undefined;
   }
 
   /** O app está saindo: start() passa a ignorar pedidos (timers atrasados de início, recriação). */
@@ -142,6 +146,19 @@ export class AccountManager {
       visible: false,
     };
     this.runtimes.set(acc.id, rt);
+    if (acc.kind === 'live') {
+      // a URL do canal é montada aqui no main (https://kick.com/<canal>), nunca vem da UI
+      rt.live = watchLive({
+        acc,
+        wc: view.webContents,
+        later: (ms, fn) => this.later(rt, ms, fn),
+        changed: () => this.changed(),
+        base: this.liveBase,
+        timings: this.liveTimings,
+        lastInputAt: () => rt.lastInputAt ?? 0,
+      });
+      if (url === acc.url) url = rt.live.url;
+    }
     this.wire(rt);
     this.applyAudio(rt, this.getConfig());
     this.restoreBounds(rt);
@@ -220,7 +237,7 @@ export class AccountManager {
       } catch {}
     }
     const focusedBefore = hadFocus ? null : webContents.getFocusedWebContents();
-    const url = recreateUrl(current, rt.acc.url);
+    const url = rt.live ? undefined : recreateUrl(current, rt.acc.url); // live: recomeça pela lista de canais
     this.extras.set(id, { ...this.extras.get(id), restarting: true });
     this.changed();
     try {
@@ -318,6 +335,11 @@ export class AccountManager {
   update(acc) {
     const rt = this.runtimes.get(acc.id);
     if (!rt) return;
+    if (acc.kind === 'live' && JSON.stringify(rt.acc.channels) !== JSON.stringify(acc.channels)) {
+      // lista de canais mudou: reabre a conta do primeiro canal
+      this.stop(acc.id).then(() => this.start(acc));
+      return;
+    }
     const urlChanged = rt.acc.url !== acc.url;
     rt.acc = acc;
     this.applyAudio(rt, this.getConfig());
@@ -511,6 +533,7 @@ export class AccountManager {
         autoNote: extra?.autoNote ?? null,
         origin: rt.origin ?? null, // rodada 8: endereço atual (host + https?) calculado aqui no main
         downloadBlocked: rt.downloadBlocked ?? null,
+        ...(rt.live ? { live: rt.live.snapshot() } : {}), // contas live: canal atual e estado (ao vivo/offline/trocando)
       };
     }
     // conta no meio da otimização completa: a página antiga já fechou e a nova ainda não abriu
@@ -613,7 +636,7 @@ export class AccountManager {
       rt.failedSeq = rt.loadSeq;
       const delay = retryDelay(rt.attempt++);
       this.setStatus(rt, 'offline', `${desc} — nova tentativa em ${delay / 1000}s`);
-      this.later(rt, delay, () => wc.loadURL(rt.acc.url).catch(() => {}));
+      this.later(rt, delay, () => wc.loadURL(rt.live ? rt.live.homeUrl() : rt.acc.url).catch(() => {}));
     });
     wc.on('render-process-gone', (_e, details) => {
       if (details.reason === 'clean-exit') return;

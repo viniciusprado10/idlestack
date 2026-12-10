@@ -18,6 +18,9 @@ contextBridge.exposeInMainWorld('deck', {
   getState: () => call('state:get'),
   // groupId é opcional: sem ele a conta nasce sem grupo
   addAccount: (name, url, groupId) => call('accounts:add', groupId === undefined ? { name, url } : { name, url, groupId }),
+  // conta "Live (Kick)": só a lista de canais (o main monta https://kick.com/<canal>)
+  addLiveAccount: (name, channels, groupId) =>
+    call('accounts:add', groupId === undefined ? { name, kind: 'live', channels } : { name, kind: 'live', channels, groupId }),
   updateAccount: (patch) => call('accounts:update', patch),
   moveAccount: (id, index) => call('accounts:move', { id, index }),
   removeAccount: (id) => call('accounts:remove', { id }),

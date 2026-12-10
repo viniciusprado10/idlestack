@@ -9,6 +9,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ConfigStore, MAX_ACCOUNTS, MAX_GROUPS, newAccount, newGroup, writeFileAtomic } from './config.js';
+import { channelUrl } from '../shared/live.js';
 import { AccountManager } from './accounts.js';
 import { IpcError, registerIpc, validate } from './ipc.js';
 import { contextMenuTemplate, matchShortcut, moveItem, shortcutTarget, visibleRunningIds } from './behavior.js';
@@ -133,6 +134,11 @@ const NTFY_PARTITION = 'idlex-ntfy'; // rodada 9: em memória, só para os aviso
 // rodada 9: servidores locais falsos dos e2e (só em desenvolvimento; no app distribuído são sempre null)
 const UPDATE_TEST_SERVER = DEV ? (process.env.IDLEX_E2E_UPDATE_SERVER ?? null) : null;
 const NTFY_TEST_SERVER = DEV ? (process.env.IDLEX_E2E_NTFY_SERVER ?? null) : null;
+const KICK_TEST_SERVER = DEV ? (process.env.IDLEX_E2E_KICK_SERVER ?? null) : null;
+// e2e das lives: canal falso local no lugar de https://kick.com e rotação rápida (no app distribuído: nada disto)
+const LIVE_OPTIONS = KICK_TEST_SERVER
+  ? { base: KICK_TEST_SERVER, timings: { sampleMs: 400, offlineSamples: 3, recheckMs: 3_000, returnAfterInputMs: 0 } }
+  : {};
 const updateTestLog = []; // DEV: o executor falso só registra (nenhum instalador roda em desenvolvimento)
 const updateTestHooks = { confirm: null };
 
@@ -495,11 +501,12 @@ function setFocused(id) {
 const handlers = {
   'state:get': () => state(),
 
-  'accounts:add': ({ name, url, groupId = null, memLimitMB = store.data.defaultMemLimitMB }) => {
+  'accounts:add': ({ name, url, groupId = null, memLimitMB = store.data.defaultMemLimitMB, kind = 'game', channels = null }) => {
     if (store.data.accounts.length >= MAX_ACCOUNTS) throw new IpcError('limite de contas atingido');
     checkGroupRef(groupId);
     // sem memLimitMB no pedido, a conta nova herda o limite padrão
-    const acc = newAccount({ name, url, groupId, memLimitMB }, store.data.accounts.length);
+    const acc = newAccount({ name, url, groupId, memLimitMB, kind, channels }, store.data.accounts.length);
+    if (!acc) throw new IpcError('conta inválida');
     store.update((d) => {
       d.accounts.push(acc);
       d.focusedId ??= acc.id;
@@ -510,8 +517,12 @@ const handlers = {
   },
 
   'accounts:update': (patch) => {
-    findAccount(patch.id);
+    const before = findAccount(patch.id);
     if ('groupId' in patch) checkGroupRef(patch.groupId);
+    // conta live: endereço vem só dos canais (montado no main); conta de jogo não tem canais
+    if (before.kind === 'live' && 'url' in patch) throw new IpcError('conta live não aceita endereço; edite os canais');
+    if (before.kind !== 'live' && 'channels' in patch) throw new IpcError('só contas live têm canais');
+    if ('channels' in patch) patch = { ...patch, url: channelUrl(patch.channels[0]) };
     store.update((d) => Object.assign(d.accounts.find((a) => a.id === patch.id), patch));
     const acc = findAccount(patch.id);
     if ('memLimitMB' in patch) auto?.resetLimit(acc.id); // limite novo: a automática recomeça do zero
@@ -1062,6 +1073,7 @@ app.whenReady().then(() => {
     // só contas com alguma extensão ligada esperam a sessão ficar pronta
     prepare: (id) => (extensions?.enabledFor(id).length || extensions?.hasLoaded(id) ? extensions.prepare(id) : null),
     createParkWindow,
+    live: LIVE_OPTIONS,
   });
   if (START_HIDDEN) accounts.park(); // as contas já nascem estacionadas
   createTray();

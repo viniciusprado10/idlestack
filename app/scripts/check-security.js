@@ -60,10 +60,18 @@ const RULES = [
   // servidores falsos dos e2e (rodada 9): variáveis lidas só nas duas linhas guardadas por DEV do main.js
   {
     id: 'S18',
-    re: /IDLEX_E2E_(UPDATE|NTFY)_SERVER/,
+    re: /IDLEX_E2E_(UPDATE|NTFY|KICK)_SERVER/,
     code: true,
     msg: 'servidor de teste fora da guarda DEV',
-    except: { 'main/main.js': /^const (UPDATE|NTFY)_TEST_SERVER = DEV \? \(process\.env\.IDLEX_E2E_(UPDATE|NTFY)_SERVER \?\? null\) : null;$/ },
+    except: { 'main/main.js': /^const (UPDATE|NTFY|KICK)_TEST_SERVER = DEV \? \(process\.env\.IDLEX_E2E_(UPDATE|NTFY|KICK)_SERVER \?\? null\) : null;$/ },
+  },
+  // lives (S37): script na página só em main/live.js, e só a sonda fixa LIVE_PROBE no mundo isolado
+  {
+    id: 'S37',
+    re: /executeJavaScript/,
+    code: true,
+    msg: 'script em página de conta fora da sonda das lives',
+    except: { 'main/live.js': /^ {8}sample = await wc\.executeJavaScriptInIsolatedWorld\(LIVE_WORLD_ID, \[\{ code: LIVE_PROBE \}\]\);$/ },
   },
   // S27: extensão sempre sem acesso a file:// e nunca na sessão padrão
   { id: 'S27', re: /allowFileAccess:\s*true|defaultSession\.extensions/, msg: 'extensão com acesso a arquivos ou na sessão padrão' },

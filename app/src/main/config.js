@@ -1,6 +1,7 @@
 // Configuração persistente: schema, saneamento e gravação atômica com backup.
 // Módulo puro (só node:fs), testável sem Electron.
 import { defaultPhone, sanitizePhone } from './notify-ntfy.js';
+import { channelUrl, sanitizeChannels } from '../shared/live.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -101,7 +102,11 @@ export function sanitizeMemLimit(value) {
  */
 export function sanitizeAccount(raw, index = 0, groupIds = null) {
   if (!raw || typeof raw !== 'object') return null;
-  const url = sanitizeUrl(raw.url);
+  const live = raw.kind === 'live';
+  const channels = live ? sanitizeChannels(raw.channels) : null;
+  if (live && !channels.length) return null;
+  // conta "Live (Kick)": a URL é sempre a do primeiro canal, montada aqui (nunca a gravada/enviada)
+  const url = live ? channelUrl(channels[0]) : sanitizeUrl(raw.url);
   if (!isAccountId(raw.id) || !url) return null;
   const groupOk = isGroupId(raw.groupId) && (!groupIds || groupIds.has(raw.groupId));
   return {
@@ -110,11 +115,12 @@ export function sanitizeAccount(raw, index = 0, groupIds = null) {
     url,
     groupId: groupOk ? raw.groupId : null,
     running: raw.running !== false,
-    muted: raw.muted === true,
+    muted: live ? raw.muted !== false : raw.muted === true, // live: sem som por padrão (modo econômico)
     fit: raw.fit !== false,
     zoom: clamp(raw.zoom, ZOOM_MIN, ZOOM_MAX, 1),
     color: COLORS.includes(raw.color) ? raw.color : COLORS[index % COLORS.length],
     memLimitMB: sanitizeMemLimit(raw.memLimitMB),
+    ...(live ? { kind: 'live', channels } : {}),
   };
 }
 
@@ -264,8 +270,8 @@ export function sanitizeConfig(raw) {
 }
 
 /** Conta nova. `memLimitMB` normalmente vem de `config.defaultMemLimitMB` (quem chama decide). */
-export function newAccount({ name, url, groupId = null, memLimitMB = null }, index = 0) {
-  return sanitizeAccount({ id: crypto.randomUUID(), name, url, groupId, running: true, memLimitMB }, index);
+export function newAccount({ name, url, groupId = null, memLimitMB = null, kind = 'game', channels = null }, index = 0) {
+  return sanitizeAccount({ id: crypto.randomUUID(), name, url, groupId, running: true, memLimitMB, kind, channels }, index);
 }
 
 export function newGroup({ name }, index = 0) {

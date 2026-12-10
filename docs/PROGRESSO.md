@@ -1,5 +1,19 @@
 # Progresso — quadro do agente mestre
 
+## Rodada 11 — 2026-12-10 (lives da Kick)
+
+**Feito** (plano e pesquisa em `docs/plano-lives.md`)
+1. Termos da Kick lidos: ToS 1.4(b) proíbe acesso por "sistema automatizado" e as Diretrizes da Comunidade proíbem
+   bots e inflar métricas/pontos → **sem clique automático do bônus e sem a extensão Live Assistente**.
+2. Conta "Live (Kick)" (`src/shared/live.js`, `src/main/live.js`): diálogo com tipo Jogo/Live e lista de canais,
+   validação na UI/IPC/config, URL montada no main, sem som por padrão, troca de canal offline (sonda fixa em mundo
+   isolado: vídeo existe/tocando/tempo andando), todos offline → `about:blank` e reconfere em 5 min, volta ao canal
+   após raid (sem entrada do usuário há 2 min), reserva há 15 min → tenta o primeiro. Célula: canal e estado.
+3. Segurança: S37; `check-security` limita `executeJavaScript*` à linha da sonda e `IDLEX_E2E_KICK_SERVER` à guarda DEV.
+4. Testes: `test/live.test.js` (13) e `e2e/lives.spec.js` (canal falso local; troca, estado, Pausar tudo).
+
+**Pendente**: qualidade mínima de vídeo; pontos/tempo assistido no painel; teste manual em kick.com real; release.
+
 ## Rodada 10 — 2026-12-10 (nome novo: IdleStack, versão 1.1.0)
 
 **Feito** (plano em `docs/plano-idlestack.md`)

@@ -60,8 +60,20 @@
       <form method="dialog" id="form-account">
         <h2 id="account-title">Nova conta</h2>
         <label>Nome <input name="name" maxlength="40" placeholder="Conta 1" autocomplete="off" /></label>
-        <label>Endereço do jogo <input name="url" type="url" required placeholder="https://" autocomplete="off" list="url-options" /></label>
+        <fieldset class="kind" id="account-kind">
+          <legend>Tipo</legend>
+          <label><input type="radio" name="kind" value="game" checked /> Jogo</label>
+          <label><input type="radio" name="kind" value="live" /> Live (Kick)</label>
+        </fieldset>
+        <label id="account-url-label">Endereço do jogo <input name="url" type="url" required placeholder="https://" autocomplete="off" list="url-options" /></label>
         <datalist id="url-options"></datalist>
+        <div id="account-live" hidden>
+          <label>Canais da Kick, em ordem de prioridade (um por linha)
+            <textarea name="channels" id="account-channels" rows="4" placeholder="canal1&#10;canal2" autocomplete="off" spellcheck="false" aria-describedby="channels-hint channels-error"></textarea>
+          </label>
+          <p class="hint field-hint" id="channels-hint">Abre kick.com/&lt;canal&gt; nesta conta, sem som. Se o canal estiver offline, passa para o próximo; todos offline: reconfere a cada 5 min. Só assiste: nada é clicado sozinho.</p>
+          <p class="error field-error" id="channels-error" hidden></p>
+        </div>
         <fieldset class="colors">
           <legend>Cor</legend>
           <div class="swatches" id="color-swatches"></div>

@@ -80,6 +80,10 @@ body { display: flex; flex-direction: column; }
 .cell-head > .spacer { flex: 1 1 0; }
 .cell-head > .origin { flex: 0 1 auto; min-width: 0; max-width: 40%; overflow: hidden; text-overflow: ellipsis; color: var(--muted); font-variant-numeric: tabular-nums; }
 .cell-head > .origin.insecure { color: var(--warn); }
+.cell-head > .live-note { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
+.cell-head > .live-note.st-ao-vivo { color: var(--ok, #4caf50); }
+dialog fieldset.kind { display: flex; gap: 16px; border: 0; padding: 0; margin: 0 0 8px; }
+dialog textarea { width: 100%; box-sizing: border-box; font: inherit; }
 .cell-head > .dl-note { color: var(--warn); }
 .update-note { color: var(--warn); }
 .cell.focused { border-color: var(--accent); }

@@ -142,6 +142,20 @@ para `extensoes/evo-assistente`. Detalhes, limites e o aviso sobre os termos do 
 - Requisitos e testes de segurança em [docs/SEGURANCA.md](docs/SEGURANCA.md); arquitetura em
   [docs/ARQUITETURA.md](docs/ARQUITETURA.md).
 
+## Lives da Kick
+
+Para jogos que dão recompensas a quem assiste lives: em **Nova conta**, escolha o tipo **Live (Kick)** e informe os
+canais em ordem de prioridade (um por linha; letras, números, `_` e `-`). A conta abre `https://kick.com/<canal>`
+na sua própria partição (faça login na Kick nela, se quiser), **sem som** por padrão, e respeita o limite de RAM, a
+otimização automática, o estacionamento e o "Pausar tudo". Se o canal estiver offline (nenhum vídeo tocando por
+~1 min), passa para o próximo; com todos offline, descarrega a página e reconfere a cada 5 min. A célula mostra o
+canal atual e o estado (ao vivo / offline / trocando).
+
+- O IdleStack **não clica em nada** (bônus de pontos incluso): os termos da Kick proíbem acesso automatizado e
+  bots. Ele só deixa a página aberta, como uma aba esquecida no navegador. Use por sua conta e risco.
+- Nenhuma rede própria: o tráfego é o da página da Kick. O app só confere, num mundo isolado, se o vídeo está
+  tocando; não lê chat, cookies nem tokens.
+
 ## Avisos no celular (ntfy)
 
 O IdleStack pode mandar para o celular os mesmos avisos do Windows (conta caiu, travou, ficou sem conexão, parou de

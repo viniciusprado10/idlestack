@@ -20,6 +20,7 @@ import {
   sanitizeHostList,
   sanitizeExtPage,
 } from './config.js';
+import { MAX_CHANNELS, isChannelName } from '../shared/live.js';
 
 /** Origens de instalação de extensão (o caminho do arquivo/pasta é escolhido no diálogo nativo do main). */
 export const EXT_SOURCES = Object.freeze(['store', 'file', 'folder']);
@@ -29,6 +30,18 @@ const TOKEN_RE = /^[0-9a-f]{32}$/;
 export const OPTIMIZE_MODES = Object.freeze(['light', 'full']);
 
 export class IpcError extends Error {}
+
+/** Lista de canais da Kick: 1–20 nomes [A-Za-z0-9_-]{1,25}, sem repetidos. */
+function channelList(v) {
+  if (!Array.isArray(v) || v.length < 1 || v.length > MAX_CHANNELS) fail(`lista de canais precisa ter de 1 a ${MAX_CHANNELS} canais`);
+  const seen = new Set();
+  for (const c of v) {
+    if (!isChannelName(c)) fail('canal inválido (use letras, números, _ ou -, até 25)');
+    if (seen.has(c.toLowerCase())) fail('canal repetido');
+    seen.add(c.toLowerCase());
+  }
+  return [...v];
+}
 
 function fail(msg) {
   throw new IpcError(msg);
@@ -102,10 +115,13 @@ export const VALIDATORS = {
   'state:get': () => null,
   'accounts:add': (p) => {
     obj(p);
-    const url = sanitizeUrl(p.url);
-    if (!url) fail('URL precisa ser http(s)');
     const name = typeof p.name === 'string' ? p.name.slice(0, ACCOUNT_NAME_MAX) : '';
-    const out = { name, url };
+    if (has(p, 'kind') && p.kind !== 'game' && p.kind !== 'live') fail('tipo de conta inválido');
+    const live = p.kind === 'live';
+    // conta live: só a lista de canais; a URL (https://kick.com/<canal>) é montada no main
+    const url = live ? null : sanitizeUrl(p.url);
+    if (!live && !url) fail('URL precisa ser http(s)');
+    const out = live ? { name, kind: 'live', channels: channelList(p.channels) } : { name, url };
     // extensão opcional: já cria a conta dentro de um grupo
     if (has(p, 'groupId') && p.groupId !== undefined) out.groupId = groupRef(p.groupId);
     // opcional: sem ele a conta herda config.defaultMemLimitMB
@@ -124,6 +140,7 @@ export const VALIDATORS = {
     if (has(p, 'fit')) out.fit = bool(p.fit, 'fit');
     if (has(p, 'zoom')) out.zoom = zoom(p.zoom);
     if (has(p, 'memLimitMB')) out.memLimitMB = memLimit(p.memLimitMB);
+    if (has(p, 'channels')) out.channels = channelList(p.channels);
     return out;
   },
   'accounts:optimize': (p) => {
