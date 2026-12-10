@@ -11,7 +11,7 @@ export const REQUIRED_FUSES = Object.freeze({
   enableNodeCliInspectArguments: ['EnableNodeCliInspectArguments', false],
   enableEmbeddedAsarIntegrityValidation: ['EnableEmbeddedAsarIntegrityValidation', true],
   onlyLoadAppFromAsar: ['OnlyLoadAppFromAsar', true],
-  grantFileProtocolExtraPrivileges: ['GrantFileProtocolExtraPrivileges', false],
+  grantFileProtocolExtraPrivileges: ['GrantFileProtocolExtraPrivileges', true],
 });
 
 /** Estado de cada fuse no fio do executável: o byte ASCII '0' (desligado) ou '1' (ligado) — o FuseState do

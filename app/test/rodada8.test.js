@@ -23,21 +23,21 @@ const pkg = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.ur
 describe('achado 1: fuses (S19)', () => {
   it('package.json tem todos os fuses exigidos; tirar um é recusado', () => {
     expect(checkPackageFuses(pkg)).toEqual([]);
-    expect(pkg.build.electronFuses).toMatchObject({ enableCookieEncryption: true, enableEmbeddedAsarIntegrityValidation: true, grantFileProtocolExtraPrivileges: false });
+    expect(pkg.build.electronFuses).toMatchObject({ enableCookieEncryption: true, enableEmbeddedAsarIntegrityValidation: true, grantFileProtocolExtraPrivileges: true });
     const { enableCookieEncryption, ...sem } = pkg.build.electronFuses;
     expect(checkPackageFuses({ build: { electronFuses: sem } }).join()).toMatch(/enableCookieEncryption precisa ser true/);
-    expect(checkPackageFuses({ build: { electronFuses: { ...pkg.build.electronFuses, grantFileProtocolExtraPrivileges: true } } }).join()).toMatch(/grantFileProtocolExtraPrivileges/);
+    expect(checkPackageFuses({ build: { electronFuses: { ...pkg.build.electronFuses, grantFileProtocolExtraPrivileges: false } } }).join()).toMatch(/grantFileProtocolExtraPrivileges/);
     expect(checkPackageFuses({})).toHaveLength(1);
   });
 
   it('fio de fuses do executável: confere cada um', () => {
     const options = { RunAsNode: 0, EnableCookieEncryption: 1, EnableNodeOptionsEnvironmentVariable: 2, EnableNodeCliInspectArguments: 3, EnableEmbeddedAsarIntegrityValidation: 4, OnlyLoadAppFromAsar: 5, GrantFileProtocolExtraPrivileges: 7 };
     const states = { DISABLE: 48, ENABLE: 49 };
-    const good = { 0: 48, 1: 49, 2: 48, 3: 48, 4: 49, 5: 49, 6: 48, 7: 48, version: '1' };
+    const good = { 0: 48, 1: 49, 2: 48, 3: 48, 4: 49, 5: 49, 6: 48, 7: 49, version: '1' };
     expect(checkFuseWire(good, options, states)).toEqual([]);
-    // o 1.0.0: cookies sem cifra, integridade desligada, file:// com privilégios
+    // o 1.0.0: cookies sem cifra, integridade desligada, file:// com privilégios (necessário: a UI usa módulos ES em file://)
     const old = { ...good, 1: 48, 4: 48, 7: 49 };
-    expect(checkFuseWire(old, options, states)).toHaveLength(3);
+    expect(checkFuseWire(old, options, states)).toHaveLength(2);
     expect(Object.keys(REQUIRED_FUSES)).toHaveLength(7);
   });
 });
