@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { buildFlagsSource } from '../src/main/build.js';
+import { checkPackageFuses } from './fuses.js';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'src');
 
@@ -24,6 +25,17 @@ const RULES = [
   // S26: a única rede própria é o download da loja, e só pela sessão em memória de download.js
   { id: 'S26', re: /\.fetch\(/, msg: 'fetch fora do módulo de download de extensões', allow: ['main/extensions/download.js'] },
   { id: 'S26', re: /clients2\.google\.com/, msg: 'destino da loja citado fora de download.js', allow: ['main/extensions/download.js', 'renderer/index.html' /* só o texto que avisa o usuário */] },
+  // S34 (rodada 8): a única outra rede própria é o aviso de versão nova — destino só em app-update.js e o
+  // fetcher de sessão em memória só no gerenciador de extensões e numa linha exata do main.js
+  { id: 'S34', re: /api\.github\.com/, msg: 'destino da verificação de versão fora de app-update.js', allow: ['main/app-update.js', 'renderer/index.html' /* só o texto que avisa o usuário */] },
+  {
+    id: 'S34',
+    re: /sessionFetcher\(/,
+    code: true,
+    msg: 'rede própria (sessionFetcher) fora dos módulos permitidos',
+    allow: ['main/extensions/'],
+    except: { 'main/main.js': /^ {4}fetchImpl: sessionFetcher\(net, session\.fromPartition\(UPDATE_PARTITION\)\),$/ },
+  },
   // S27: extensão sempre sem acesso a file:// e nunca na sessão padrão
   { id: 'S27', re: /allowFileAccess:\s*true|defaultSession\.extensions/, msg: 'extensão com acesso a arquivos ou na sessão padrão' },
   // B5 (auditoria rodada 4): outras formas de rede própria e a sessão padrão disfarçada
@@ -157,6 +169,8 @@ export function checkSources(files) {
       problems.push(`S18 ${rel}: MEU_DECK_USER_DATA só no bloco if (DEV && …) { app.setPath(…) }`);
     }
     if (!/^if \(\n {2}!DEV &&\n {2}\(DEBUG_SWITCHES\.some/m.test(text)) problems.push(`S18 ${rel}: a recusa de depuração precisa valer com !DEV`);
+    // S34: a sessão da verificação de versão é em memória (nunca persist:) e só ela recebe o sessionFetcher
+    if (!/^const UPDATE_PARTITION = 'idlex-update';$/m.test(text)) problems.push(`S34 ${rel}: UPDATE_PARTITION precisa ser 'idlex-update' (sessão em memória)`);
     if (/\b(DEV|QUIET_E2E|RELEASE)\s*=[^=]/.test(text.replace(/^const (DEV|QUIET_E2E) = .*$/gm, ''))) {
       problems.push(`S18 ${rel}: DEV/QUIET_E2E/RELEASE redefinidos`);
     }
@@ -170,7 +184,9 @@ export function checkSources(files) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
-  const problems = checkSources(loadSources());
+  // S19: os fuses do package.json (o dist.js confere de novo no executável empacotado)
+  const pkg = JSON.parse(fs.readFileSync(path.join(root, '..', 'package.json'), 'utf8'));
+  const problems = [...checkSources(loadSources()), ...checkPackageFuses(pkg)];
   if (problems.length) {
     console.error(problems.join('\n'));
     process.exit(1);

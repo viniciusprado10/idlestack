@@ -41,7 +41,9 @@ Base: inventário de 53 funcionalidades comuns em decks multi-conta — 13 essen
 - [ ] Tela de configurações + tela "O que sai deste computador" (S2) — dev-ui
 - [ ] i18n com chaves estáveis (pt-BR, en) — dev-ui
 - [ ] Backup/exportação cifrada com senha (S10) — dev-core
-- [ ] Instalador (electron-builder) com fuses (S19), sem regra de firewall (S20), downloads restritos (S15) — dev-core
+- [x] Instalador com fuses conferidos no executável (S19) e downloads negados por padrão (S15) — rodada 8; [ ] sem regra de firewall (S20, revisão do manifesto) — dev-core
+- [x] Aviso de versão nova (S34), endereço confiável na célula/popups (S35), confirmação nativa de acesso perigoso, linha de comando travada no app empacotado — rodada 8 (auditoria)
+- [ ] Assinatura de código (Authenticode) do instalador (S23) — usuário + mestre
 
 ## Fase 3 — Recursos avançados (todos opcionais, desligados por padrão)
 

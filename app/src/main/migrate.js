@@ -28,6 +28,20 @@ export function isEmptyProfile(dir, fsImpl = fs) {
 }
 
 /**
+ * Auditoria rodada 8 (achado 5): a pasta antiga só é adotada se tiver um config.json com a forma que o config.js
+ * grava (objeto com `version: 1` e a lista `accounts`). Pasta sem config, ilegível ou de outro programa com o
+ * mesmo nome nunca vira a pasta de dados do IdleX.
+ */
+export function looksLikeAppProfile(dir, fsImpl = fs) {
+  try {
+    const cfg = JSON.parse(fsImpl.readFileSync(path.join(dir, 'config.json'), 'utf8'));
+    return Boolean(cfg) && typeof cfg === 'object' && !Array.isArray(cfg) && cfg.version === 1 && Array.isArray(cfg.accounts);
+  } catch {
+    return false;
+  }
+}
+
+/**
  * Migra a pasta de dados para `userData` (= appData/<nome atual>) quando há uma pasta de nome antigo com dados.
  * - Pasta de dados personalizada (fora de appData, ex.: --user-data-dir) nunca recebe a pasta antiga.
  * - Pasta nova com contas/extensões: fica como está (já migrada).
@@ -44,8 +58,9 @@ export function legacyUserDataDir(appData, userData, fsImpl = fs, now = Date.now
   if (newExists && !isEmptyProfile(newDir, fsImpl)) return null;
   const found = LEGACY_DATA_DIRS.filter((name) => name !== newName)
     .map((name) => path.join(appData, name))
-    .filter((dir) => fsImpl.existsSync(dir));
-  // a mais recente COM dados; sem nenhuma com dados, a mais recente (só se a nova ainda não existe)
+    .filter((dir) => fsImpl.existsSync(dir) && looksLikeAppProfile(dir, fsImpl));
+  // só pastas com config.json do app; a mais recente COM dados; sem nenhuma com dados, a mais recente (só se a
+  // nova ainda não existe)
   const oldDir = found.find((dir) => !isEmptyProfile(dir, fsImpl)) ?? (newExists ? undefined : found[0]);
   if (oldDir) {
     try {

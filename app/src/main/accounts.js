@@ -1,6 +1,6 @@
 // Gerencia uma WebContentsView por conta: criação, layout, recuperação automática.
 import { WebContentsView, session, webContents } from 'electron';
-import { accountPartition, configureSession, hardenAccountContents, popupAllowed, recreateUrl, useGoogleLoginUserAgent, webPrefsForAccount } from './security.js';
+import { accountPartition, configureSession, hardenAccountContents, originInfo, popupAllowed, recreateUrl, useGoogleLoginUserAgent, webPrefsForAccount } from './security.js';
 import { fitZoom } from '../shared/layout.js';
 import { effectiveMuted } from './behavior.js';
 
@@ -8,6 +8,8 @@ export const RETRY_MS = [5_000, 15_000, 30_000, 60_000];
 const CRASH_WINDOW_MS = 10 * 60_000;
 const MAX_CRASHES = 5;
 const FROZEN_MS = 60_000;
+/** Rodada 8: quanto tempo o aviso "download bloqueado" fica na célula. */
+export const DOWNLOAD_NOTE_MS = 10_000;
 const ERR_ABORTED = -3;
 
 /** Política de recuperação, pura para poder ser testada. */
@@ -99,7 +101,10 @@ export class AccountManager {
     const partition = accountPartition(id);
     const ses = session.fromPartition(partition);
     if (!this.configured.has(partition)) {
-      configureSession(ses, { denyNow: (permission) => permission === 'fullscreen' && this.parked }); // I-a (rodada 5)
+      configureSession(ses, {
+        denyNow: (permission) => permission === 'fullscreen' && this.parked, // I-a (rodada 5)
+        onDownloadBlocked: (name) => this.noteDownloadBlocked(id, name), // rodada 8 (achado 8)
+      });
       useGoogleLoginUserAgent(ses);
       this.configured.add(partition);
     }
@@ -504,6 +509,8 @@ export class AccountManager {
         detail: rt.detail,
         lastOptimization: extra?.lastOptimization ?? null,
         autoNote: extra?.autoNote ?? null,
+        origin: rt.origin ?? null, // rodada 8: endereço atual (host + https?) calculado aqui no main
+        downloadBlocked: rt.downloadBlocked ?? null,
       };
     }
     // conta no meio da otimização completa: a página antiga já fechou e a nova ainda não abriu
@@ -513,6 +520,23 @@ export class AccountManager {
       }
     }
     return out;
+  }
+
+  /** Rodada 8 (achado 8): a página pediu um download (sempre negado); aviso discreto na célula por 10 s. */
+  noteDownloadBlocked(id, name) {
+    const rt = this.runtimes.get(id);
+    if (!rt) return;
+    rt.downloadBlocked = { name: String(name ?? ''), at: Date.now() };
+    if (rt.downloadTimer) {
+      clearTimeout(rt.downloadTimer);
+      rt.timers.delete(rt.downloadTimer);
+    }
+    rt.downloadTimer = this.later(rt, DOWNLOAD_NOTE_MS, () => {
+      rt.downloadBlocked = null;
+      rt.downloadTimer = null;
+      this.changed();
+    });
+    this.changed();
   }
 
   // ---- interno ----
@@ -540,7 +564,21 @@ export class AccountManager {
   wire(rt) {
     const wc = rt.view.webContents;
     // M2 (rodada 5): popup só logo depois de um clique/tecla real nesta conta e nunca estacionada
-    hardenAccountContents(wc, { mayOpenPopup: () => popupAllowed({ now: Date.now(), lastInputAt: rt.lastInputAt, parked: this.parked }) });
+    hardenAccountContents(wc, {
+      mayOpenPopup: () => popupAllowed({ now: Date.now(), lastInputAt: rt.lastInputAt, parked: this.parked }),
+      accountName: () => rt.acc.name, // título fixo dos popups: "endereço — conta" (rodada 8)
+    });
+    // rodada 8 (achado 2): endereço atual da conta, da URL real do quadro principal (a página não escolhe)
+    const setOrigin = (url) => {
+      const next = originInfo(url);
+      if (JSON.stringify(next) === JSON.stringify(rt.origin ?? null)) return;
+      rt.origin = next;
+      this.changed();
+    };
+    wc.on('did-navigate', (_e, url) => setOrigin(url));
+    wc.on('did-navigate-in-page', (_e, url, isMainFrame) => {
+      if (isMainFrame) setOrigin(url);
+    });
     wc.on('input-event', (_e, input) => {
       if (USER_GESTURES.has(input?.type)) rt.lastInputAt = Date.now();
     });

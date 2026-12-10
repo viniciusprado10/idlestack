@@ -388,7 +388,7 @@ describe('IPC de extensões (S16)', () => {
   });
 
   it('install: token hex, confirmação só com true literal, hosts saneados', () => {
-    expect(validate('extensions:install', { token: TOKEN, confirmDanger: 'sim', blockedHosts: ['A.dev', 'x'] })).toEqual({ token: TOKEN, confirmDanger: false, blockedHosts: ['a.dev'] });
+    expect(validate('extensions:install', { token: TOKEN, confirmDanger: 'sim', blockedHosts: ['A.dev', 'x'] })).toEqual({ token: TOKEN, confirmDanger: false, blockedHosts: ['a.dev'], autoUpdate: false });
     expect(() => validate('extensions:install', { token: 'abc' })).toThrow();
     expect(() => validate('extensions:install', { token: TOKEN, blockedHosts: 'a.dev' })).toThrow();
     expect(() => validate('extensions:install', { token: TOKEN, blockedHosts: Array(65).fill('a.dev') })).toThrow();

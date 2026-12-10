@@ -1,7 +1,7 @@
 {
   "name": "idlex",
   "productName": "IdleX",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Navegador multi-conta para jogos idle, com contas isoladas e sem telemetria",
   "author": "IdleX contributors",
   "license": "MIT",
@@ -33,9 +33,12 @@
     "publish": null,
     "electronFuses": {
       "runAsNode": false,
+      "enableCookieEncryption": true,
       "enableNodeOptionsEnvironmentVariable": false,
       "enableNodeCliInspectArguments": false,
-      "onlyLoadAppFromAsar": true
+      "enableEmbeddedAsarIntegrityValidation": true,
+      "onlyLoadAppFromAsar": true,
+      "grantFileProtocolExtraPrivileges": false
     },
     "win": {
       "target": [

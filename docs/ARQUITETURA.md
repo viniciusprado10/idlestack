@@ -199,7 +199,12 @@ Conta: `{ id, name, url, groupId, running, muted, zoom, color }`.
 
 - Electron (versão estável atual), Node 26. JavaScript ESM no main/renderer; preload em CommonJS (exigência do sandbox).
 - Testes: Vitest (unidade, sem Electron), Playwright `_electron` (ponta a ponta, com páginas falsas em 127.0.0.1).
-- Build/instalador (fase 2): electron-builder com fuses configurados.
+- Build/instalador (fase 2): electron-builder com fuses configurados; a lista exigida está em `scripts/fuses.js`
+  (check-security confere o package.json; `dist.js` lê os fuses do `IdleX.exe` empacotado e falha se divergirem).
+- Rodada 8: `src/main/app-update.js` (aviso de versão nova, S34), `src/shared/origin.js` (endereço na célula e no
+  título dos popups), `rejectedPackagedArgs` em `build.js` (linha de comando do app empacotado), `denyByDefault` em
+  `security.js` (todo webContents nasce sem janelas/navegação para fora) e confirmação nativa de acesso perigoso em
+  `extensions/manager.js` (`askDanger`).
 
 ## Contrato UI ↔ main (rodada 2, fase 1)
 
@@ -384,6 +389,15 @@ estável. Na cópia instalada: sai `_metadata/` e `update_url`, entra `key` = ch
 gera o mesmo ID da loja). Reanalisar mostra o relatório de novo e "Atualizar"; ver "Atualização de extensões".
 Fluxo: `extensions:analyze` → `{token, report}` (vale 20 min) → usuário revisa → `extensions:install {token, confirmDanger, blockedHosts}`.
 
+**Páginas de login do Google (S33).** Nenhuma extensão atua em `accounts.google.com`, `myaccount.google.com`,
+`passwords.google.com`, `accounts.youtube.com` e `oauth2.googleapis.com` (lista fixa em `extensions/protect.js`). Como o
+Electron não tem `runtime_blocked_hosts`, a proteção é feita em duas camadas: na cópia instalada (`buildPending`, depois
+de verificar a assinatura do pacote original) cada content script ganha `exclude_matches` desses hosts e os padrões que
+miram só eles saem do manifest; instalações antigas são reescritas por `ExtensionLibrary.ensureProtected` na carga,
+depois do `verify`, com `treeHash` novo. Na sessão da conta, o único `onBeforeRequest` (que já fazia o `blockedHosts`)
+cancela requisições de origem `chrome-extension://` para esses hosts. Fica de fora `chrome.scripting` dinâmico em
+abas abertas nessas páginas (o relatório avisa).
+
 **Perigos (confirmação dupla).** Hosts `<all_urls>`, `*://*/*`, `http(s)://*/*`, `file://`, `*.tld`, e as permissões
 `debugger`, `cookies`, `webRequest`, `webRequestBlocking`, `proxy`, `nativeMessaging`, `management` (também em
 `optional_*`). UI: marcar "Entendo os riscos" + 2º clique "Confirmar"; o main recusa sem `confirmDanger:true`.
@@ -444,8 +458,8 @@ Sonda/e2e: `chrome.tabs.query({})` na página lista só as abas **da mesma parti
 Rotom (`OPEN_COCKPIT` → SW → `chrome.windows.create`) não abre nada no Electron: use o botão da célula.
 
 **Atualização de extensões** (`updates.js`, lógica pura; `test/ext-atualizacao.test.js`, `e2e/ext-atualizacao.spec.js`).
-- *Pasta*: instalar por pasta guarda `sourcePath` (realpath, escrito só pelo main) e `autoUpdate: true` no config da
-  extensão; instalações antigas acham a pasta pela chave local (`local-keys.json`). `fs.watch` recursivo por pasta +
+- *Pasta*: instalar por pasta guarda `sourcePath` (realpath, escrito só pelo main) e `autoUpdate` no config da
+  extensão (rodada 8: **desligado** por padrão, o usuário liga no diálogo; as instaladas antes mantêm o que tinham); instalações antigas acham a pasta pela chave local (`local-keys.json`). `fs.watch` recursivo por pasta +
   espera de 2 s, verificação ao abrir e tique a cada 10 min (religa observadores). Hash da árvore igual → nada. Mudou e
   `folderUpdateDecision` não vê acesso novo → `commit()` (mesmo pipeline do instalar), contas continuam ligadas, as
   abertas recarregam, aviso "Atualizada de <pasta> às HH:MM". Permissão/host novo (inclui opcionais), perigo novo,

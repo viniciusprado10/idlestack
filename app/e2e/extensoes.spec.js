@@ -59,8 +59,8 @@ test.afterAll(() => server?.close());
 
 const gameUrl = (name) => `http://127.0.0.1:${port}/jogo/${name}`;
 
-async function launch(userData = fs.mkdtempSync(path.join(os.tmpdir(), 'multideck-e2e-ext-'))) {
-  const app = await electron.launch({ args: ['.'], cwd: appDir, env: e2eEnv(userData) });
+async function launch(userData = fs.mkdtempSync(path.join(os.tmpdir(), 'multideck-e2e-ext-')), args = []) {
+  const app = await electron.launch({ args: [...args, '.'], cwd: appDir, env: e2eEnv(userData) });
   const win = await app.firstWindow();
   await win.waitForFunction(() => typeof window.deck?.getState === 'function');
   return { app, win, userData };
@@ -215,6 +215,34 @@ test('extensão: hosts bloqueados valem só nas contas onde ela está ligada', a
   await app.close();
 });
 
+test('S33: extensão não alcança as páginas de login do Google; a página da conta sim', async () => {
+  // accounts.google.com resolve para o próprio PC (porta fechada): nada sai para a rede
+  const { app, win, userData } = await launch(undefined, ['--host-resolver-rules=MAP accounts.google.com 127.0.0.1:9']);
+  const { res } = await installFrom(app, win, 'folder', FIXTURE);
+  const manifest = JSON.parse(fs.readFileSync(path.join(userData, 'extensions', res.id, '1.0.0', 'manifest.json'), 'utf8'));
+  expect(manifest.content_scripts[0].exclude_matches).toContain('*://accounts.google.com/*');
+  const a = await win.evaluate((u) => window.deck.addAccount('A', u), gameUrl('A'));
+  await expect.poll(() => okCount(win), { timeout: 20_000 }).toBe(1);
+  await win.evaluate(([e, acc]) => window.deck.setExtensionEnabled(e, acc, true), [res.id, a.id]);
+  await expect.poll(() => marca(app, a.id).catch(() => null), { timeout: 15_000 }).toBe('sim');
+  // erros de rede da sessão de A: ERR_BLOCKED_BY_CLIENT = cancelado pelo IdleX; outro erro = chegou a tentar
+  await app.evaluate(({ session }, id) => {
+    globalThis.__erros = [];
+    session.fromPartition(`persist:acct-${id}`).webRequest.onErrorOccurred((d) => globalThis.__erros.push(`${new URL(d.url).pathname} ${d.error}`));
+  }, a.id);
+  const erros = () => app.evaluate(() => globalThis.__erros);
+  const tentar = (p) => `fetch('https://accounts.google.com${p}', { mode: 'no-cors' }).then(() => 'ok', () => 'falhou')`;
+  await win.locator(`.cell[data-id="${a.id}"] .ext-open`).click();
+  await expect.poll(() => extWindow(app, res.id).then((w) => w?.url ?? null), { timeout: 10_000 }).not.toBeNull();
+  expect(await extResult(app, res.id, tentar('/da-extensao'))).toBe('falhou');
+  expect(await inGame(app, a.id, tentar('/do-jogo'))).toBe('falhou'); // porta fechada, mas não foi o IdleX
+  await expect.poll(erros).toEqual(expect.arrayContaining(['/da-extensao net::ERR_BLOCKED_BY_CLIENT']));
+  const doJogo = (await erros()).find((e) => e.startsWith('/do-jogo'));
+  expect(doJogo).toBeTruthy();
+  expect(doJogo).not.toContain('ERR_BLOCKED_BY_CLIENT');
+  await app.close();
+});
+
 test('CRX: assinatura verificada, ID derivado da chave, pacote alterado recusado; perigosa exige confirmação dupla', async () => {
   const { app, win, userData } = await launch();
   const files = Object.fromEntries(fs.readdirSync(FIXTURE).map((n) => [n, fs.readFileSync(path.join(FIXTURE, n))]));
@@ -239,8 +267,18 @@ test('CRX: assinatura verificada, ID derivado da chave, pacote alterado recusado
   await pickNext(app, path.join(dir, 'perigosa.crx'));
   const p = await win.evaluate(() => window.deck.analyzeExtension('file'));
   expect(p.report.danger.length).toBe(2);
-  await expect(win.evaluate((t) => window.deck.installExtension(t, false, []), p.token)).rejects.toThrow(/confirmar duas vezes/);
-  // UI: precisa marcar "Entendo os riscos" e clicar duas vezes
+  // rodada 8: quem decide é a caixa NATIVA do main; o confirmDanger da UI não basta
+  await app.evaluate(({ dialog }) => {
+    globalThis.__dangerAsked = [];
+    dialog.showMessageBox = async (_w, opts) => {
+      globalThis.__dangerAsked.push(opts?.message ?? _w?.message);
+      return { response: globalThis.__dangerOk ? 1 : 0 };
+    };
+  });
+  await expect(win.evaluate((t) => window.deck.installExtension(t, true, []), p.token)).rejects.toThrow(/não foram confirmados/);
+  expect(await app.evaluate(() => globalThis.__dangerAsked.length)).toBe(1);
+  await app.evaluate(() => (globalThis.__dangerOk = true));
+  // UI: precisa marcar "Entendo os riscos" e clicar duas vezes (e depois a caixa nativa)
   await win.click('#btn-extensions');
   await pickNext(app, path.join(dir, 'perigosa.crx'));
   await win.click('#ext-file');
@@ -253,6 +291,7 @@ test('CRX: assinatura verificada, ID derivado da chave, pacote alterado recusado
   await expect(win.locator('#ext-install')).toContainText('Confirmar');
   await win.click('#ext-install');
   await expect(win.locator('#ext-notice')).toContainText('Instalada');
+  expect(await app.evaluate(() => globalThis.__dangerAsked.length)).toBe(2);
   expect((await state(win)).config.extensions.map((e) => e.enabledAccounts)).toEqual([[], []]);
   await app.close();
 });

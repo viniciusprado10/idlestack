@@ -187,6 +187,8 @@ describe('B4/B8: atualização pelo gerenciador (Electron falso)', () => {
   function setup() {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'multideck-b4-'));
     let config = { accounts: [{ id: ACC, url: 'https://jogo.test/' }], extensions: [] };
+    const asked = [];
+    const answer = { ok: false };
     const mgr = new ExtensionManager({
       dir,
       getConfig: () => config,
@@ -199,6 +201,10 @@ describe('B4/B8: atualização pelo gerenciador (Electron falso)', () => {
       isRunning: () => false,
       reloadAccount: () => {},
       getWin: () => null,
+      askDanger: async (opts) => {
+        asked.push(opts);
+        return answer.ok;
+      },
     });
     const key = { ...newKey(), alg: 'rsa' };
     const crxFile = (version) => {
@@ -206,7 +212,7 @@ describe('B4/B8: atualização pelo gerenciador (Electron falso)', () => {
       fs.writeFileSync(f, makeCrx({ files: { 'manifest.json': manifest(version), 'cs.js': '1;' }, keys: [key] }).crx);
       return f;
     };
-    return { mgr, dir, crxFile, getConfig: () => config };
+    return { mgr, dir, crxFile, getConfig: () => config, asked, answer };
   }
 
   it('extensão que veio da loja não aceita atualização sem a prova da loja', async () => {
@@ -219,7 +225,7 @@ describe('B4/B8: atualização pelo gerenciador (Electron falso)', () => {
   });
 
   it('versão mais antiga exige confirmação; contas ligadas continuam e o relatório avisa', async () => {
-    const { mgr, crxFile, getConfig } = setup();
+    const { mgr, crxFile, getConfig, asked, answer } = setup();
     mgr.pick = async () => crxFile('2.0');
     const first = await mgr.analyze({ source: 'file' });
     const { id } = await mgr.install({ token: first.token, confirmDanger: false, blockedHosts: [] });
@@ -228,8 +234,11 @@ describe('B4/B8: atualização pelo gerenciador (Electron falso)', () => {
     const down = await mgr.analyze({ source: 'file' });
     expect(down.report.danger).toEqual(['versão mais antiga que a instalada (2.0 → 1.9)']);
     expect(down.report.warnings[0]).toMatch(/Continua ligada em 1 conta/);
-    await expect(mgr.install({ token: down.token, confirmDanger: false, blockedHosts: [] })).rejects.toThrow(/confirmar duas vezes/);
-    await mgr.install({ token: down.token, confirmDanger: true, blockedHosts: [] });
+    // rodada 8: quem decide é a confirmação nativa do main, não o confirmDanger da UI
+    await expect(mgr.install({ token: down.token, confirmDanger: true, blockedHosts: [] })).rejects.toThrow(/não foram confirmados/);
+    expect(asked.at(-1)).toMatchObject({ action: 'update', danger: ['versão mais antiga que a instalada (2.0 → 1.9)'] });
+    answer.ok = true;
+    await mgr.install({ token: down.token, confirmDanger: false, blockedHosts: [] });
     expect(getConfig().extensions[0]).toMatchObject({ id, version: '1.9', enabledAccounts: [ACC] });
   });
 

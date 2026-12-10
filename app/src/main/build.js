@@ -20,3 +20,18 @@ export function buildFlagsSource(release) {
     '',
   ].join('\n');
 }
+
+/**
+ * Auditoria rodada 8 (achado 9): o app empacotado só aceita estes argumentos. `--hidden` = início com o Windows
+ * (background.js); `--updated` = o instalador NSIS do electron-builder abre o app com ele depois de atualizar
+ * ("Executar IdleX" no fim da instalação). Nada mais: switches do Chromium (`--user-data-dir`, `--proxy-server`,
+ * `--remote-debugging-*`, `--load-extension`, `--disable-web-security`...) também valem com `-x` e, no Windows,
+ * com `/x`, por isso QUALQUER outro argumento (inclusive posicional) fecha o app.
+ */
+export const ALLOWED_PACKAGED_ARGS = Object.freeze(['--hidden', '--updated']);
+
+/** Argumentos que o app empacotado recusa (argv[0] é o executável). Lista vazia = pode abrir. */
+export function rejectedPackagedArgs(argv) {
+  if (!Array.isArray(argv)) return [];
+  return argv.slice(1).filter((a) => !ALLOWED_PACKAGED_ARGS.includes(a));
+}

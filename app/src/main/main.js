@@ -1,5 +1,7 @@
-import { app, BaseWindow, BrowserWindow, Menu, Notification, Tray, clipboard, dialog, ipcMain, nativeImage, powerSaveBlocker, screen, session, shell } from 'electron';
-import { FEEDBACK_URL, PIX_CHAVE } from './links.js';
+import { app, BaseWindow, BrowserWindow, Menu, Notification, Tray, clipboard, dialog, ipcMain, nativeImage, net, powerSaveBlocker, screen, session, shell } from 'electron';
+import { FEEDBACK_URL, PIX_CHAVE, RELEASES_URL } from './links.js';
+import { AppUpdateChecker } from './app-update.js';
+import { sessionFetcher } from './extensions/download.js';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -8,7 +10,7 @@ import { ConfigStore, MAX_ACCOUNTS, MAX_GROUPS, newAccount, newGroup, writeFileA
 import { AccountManager } from './accounts.js';
 import { IpcError, registerIpc, validate } from './ipc.js';
 import { contextMenuTemplate, matchShortcut, moveItem, shortcutTarget, visibleRunningIds } from './behavior.js';
-import { cleanUserAgent, configureSession, hardenExtensionBackground, hardenUiContents, isExtensionBackgroundContents, webPrefsForUi } from './security.js';
+import { cleanUserAgent, configureSession, denyByDefault, hardenExtensionBackground, hardenUiContents, isExtensionBackgroundContents, webPrefsForUi } from './security.js';
 import { ResourceMonitor } from './resources.js';
 import { AutoOptimizer, Optimizer } from './optimizer.js';
 import { ExtensionError, ExtensionManager } from './extensions/manager.js';
@@ -19,6 +21,7 @@ import {
   closeAnswer,
   decideClose,
   isHiddenLaunch,
+  legacyLoginItemPaths,
   legacyLoginItemRemovals,
   loginItemSettings,
   needsLoginConfirm,
@@ -31,7 +34,7 @@ import {
 
 import { PAUSED_ERROR, PauseController, wantPowerBlock } from './pause.js';
 import { enableQuietWindows, isQuiet, quietModeEnabled, quietWindowOptions, revealWindow } from './quiet.js';
-import { isDevBuild } from './build.js';
+import { isDevBuild, rejectedPackagedArgs } from './build.js';
 import { AlertTracker, alertsSettings, attentionIds } from './alerts.js';
 import { restoreWindowBounds, windowToSave } from './window-state.js';
 import { BACKUP_MAX_BYTES, BackupError, buildBackup, importDialog, parseBackup, planImport } from './backup.js';
@@ -56,6 +59,11 @@ if (
   !DEV &&
   (DEBUG_SWITCHES.some((sw) => app.commandLine.hasSwitch(sw)) || process.env.NODE_OPTIONS || process.env.ELECTRON_RUN_AS_NODE)
 ) {
+  app.exit(1);
+}
+// Auditoria rodada 8 (achado 9): no app empacotado, nenhum argumento além de --hidden/--updated (build.js). Um
+// atalho adulterado com `--proxy-server`, `--user-data-dir` ou `--load-extension` não abre o IdleX.
+if (!DEV && rejectedPackagedArgs(process.argv).length) {
   app.exit(1);
 }
 
@@ -89,6 +97,7 @@ let auto = null; // otimização automática pelo limite de RAM
 let extensions = null; // extensões por conta (fase 3)
 let tray = null; // ícone da bandeja (fase 2)
 let pauser = null; // "Pausar tudo" (pause.js): só na memória, não persiste
+let appUpdate = null; // rodada 8: aviso de versão nova (app-update.js)
 let trayKey = '';
 let quitting = false; // app saindo: o X não pergunta e nenhuma conta liga mais (B5)
 let askingClose = false;
@@ -115,13 +124,21 @@ const START_GAP_MS = 1_500;
 const UI_LOAD_FALLBACK_MS = 5_000;
 const EXT_FIRST_TICK_MS = 30_000;
 const EXT_TICK_MS = 10 * 60_000;
+const UPDATE_PARTITION = 'idlex-update'; // em memória: sem cookies, sem cache gravado (app-update.js)
 
 function isPaused() {
   return pauser?.paused === true;
 }
 
 function state() {
-  return { config: store.data, status: accounts.snapshot(), extensions: extensions?.info() ?? {}, extensionUpdates: extensions?.updateStatus() ?? null, paused: isPaused() };
+  return {
+    config: store.data,
+    status: accounts.snapshot(),
+    extensions: extensions?.info() ?? {},
+    extensionUpdates: extensions?.updateStatus() ?? null,
+    appUpdate: appUpdate?.info() ?? null,
+    paused: isPaused(),
+  };
 }
 
 /** Pausar tudo / Retomar (botão, bandeja, Ctrl+Shift+P). */
@@ -368,9 +385,19 @@ function applyLoginItem() {
   const settings = loginItemSettings(store.data.startWithWindows);
   // Em desenvolvimento não mexe no sistema (registraria o electron.exe); o e2e confere o que seria aplicado.
   if (!DEV) {
-    for (const old of legacyLoginItemRemovals()) app.setLoginItemSettings(old);
+    // itens de nomes antigos: só os que apontam para um executável deste app (auditoria rodada 8, achado 5)
+    for (const old of legacyLoginItemRemovals(legacyLaunchItems(), process.execPath)) app.setLoginItemSettings(old);
     app.setLoginItemSettings(settings);
   } else globalThis.__multideckLoginItem = settings;
+}
+
+/** Itens de início com o Windows registrados para os executáveis antigos da pasta deste app (ou nenhum). */
+function legacyLaunchItems() {
+  try {
+    return legacyLoginItemPaths(process.execPath).flatMap((p) => app.getLoginItemSettings({ path: p }).launchItems ?? []);
+  } catch {
+    return [];
+  }
 }
 
 /** O X escondeu a janela na bandeja: na 1ª vez da sessão, um aviso perto do relógio (B1, rodada 5). */
@@ -615,6 +642,11 @@ const handlers = {
     await shell.openExternal(FEEDBACK_URL);
     return true;
   },
+  // rodada 8: sempre a página fixa das releases; nada da resposta da API vira URL
+  'app:openRelease': async () => {
+    await shell.openExternal(RELEASES_URL);
+    return true;
+  },
   'app:copyPix': () => {
     clipboard.writeText(PIX_CHAVE);
     return PIX_CHAVE;
@@ -638,9 +670,10 @@ const handlers = {
 /** Grava configurações já validadas (IPC, bandeja, diálogo de fechar). */
 function applySettings(patch) {
   store.update((d) => {
-    const { extensionUpdates, ...rest } = patch;
+    const { extensionUpdates, appUpdates, ...rest } = patch;
     Object.assign(d, rest);
     if (extensionUpdates) d.extensionUpdates = { ...d.extensionUpdates, ...extensionUpdates }; // mantém lastCheck
+    if (appUpdates) d.appUpdates = { ...d.appUpdates, ...appUpdates };
   });
   if ('startWithWindows' in patch) applyLoginItem();
   refresh();
@@ -922,6 +955,9 @@ function createWindow() {
 }
 
 app.on('web-contents-created', (_e, wc) => {
+  // rodada 8 (achado 12): nasce negando janelas e navegação para fora de http(s)/chrome-extension; UI, contas,
+  // popups e páginas de extensão instalam as regras próprias depois (o setWindowOpenHandler delas substitui)
+  denyByDefault(wc);
   wc.on('will-attach-webview', (event) => event.preventDefault()); // S12: nada de <webview>
   // M1 (rodada 4): página de fundo/remote criada pelo Electron para extensões não abre janelas nem navega para fora
   if (isExtensionBackgroundContents(wc)) hardenExtensionBackground(wc);
@@ -1011,7 +1047,23 @@ app.whenReady().then(() => {
   extensions.start();
   // atualizações: pastas observadas (fs.watch) + tique a cada 10 min; a loja só 1×/dia, com extensão da loja
   // instalada e fora da pausa (sem extensão da loja = nenhuma rede, S1)
-  const extTick = () => extensions?.tick();
+  // rodada 8: aviso de versão nova do IdleX (no máximo 1×/dia, fora da pausa; desligável no ⚙). Em
+  // desenvolvimento/e2e não consulta sozinho (S1: o app de teste não faz rede própria).
+  appUpdate = new AppUpdateChecker({
+    fetchImpl: sessionFetcher(net, session.fromPartition(UPDATE_PARTITION)),
+    getConfig: () => store.data,
+    saveLastCheck: (at) =>
+      store.update((d) => {
+        d.appUpdates = { ...d.appUpdates, lastCheck: at };
+      }),
+    isPaused,
+    currentVersion: app.getVersion(),
+    onChange: pushState,
+  });
+  const extTick = () => {
+    if (!DEV) appUpdate?.tick();
+    return extensions?.tick();
+  };
   const firstTick = setTimeout(extTick, EXT_FIRST_TICK_MS);
   firstTick.unref?.();
   setInterval(extTick, EXT_TICK_MS).unref?.();

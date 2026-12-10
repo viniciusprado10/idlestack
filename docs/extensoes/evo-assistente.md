@@ -101,6 +101,17 @@ fica só em memória (volta a cada login). "Apagar dados guardados" na página d
   antes; o servidor recusa com `travel_denied`, que aparece no registro.
 - Avaliação do mercado vê só a página de resultados que o usuário buscou.
 
+## Modelo de confiança: o jogo é a âncora
+
+A extensão confia na página do jogo (auditoria rodada 8, item 15). Isso é por desenho, não falha a corrigir:
+- o painel fica num **shadow root aberto** — o código do jogo (ou um script de terceiro carregado por ele) pode ler e
+  alterar o painel, inclusive simular cliques que não são `isTrusted` (esses são recusados para "Ir e farmar");
+- o `MessageChannel` é entregue por `postMessage` na própria janela: o jogo, rodando antes ou junto, pode
+  interceptar a porta ou forjar mensagens (o nonce protege contra outras origens, não contra o próprio jogo);
+- os dados vêm do WebSocket do jogo: um servidor/página adulterada mostra o que quiser no painel.
+Consequência: a extensão não tem nada a esconder do jogo (não guarda credencial, não fala com outro servidor,
+só pede `storage` e o host do jogo) e nunca dá ao jogo mais poder do que ele já tem na própria página.
+
 ## Lacunas (só se confirmam com a conta logada)
 
 1. Formato completo de `login_ok`: se `player.party.members[]`/`storage.slots[]` trazem os campos lidos

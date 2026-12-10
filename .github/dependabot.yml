@@ -1,0 +1,12 @@
+# Atualizações de dependências: npm do app e as actions dos workflows (fixadas por SHA), uma vez por semana.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /app
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly

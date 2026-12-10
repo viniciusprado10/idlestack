@@ -1,0 +1,64 @@
+# Gera o instalador do IdleX a partir do código público, nos servidores do GitHub, e publica na release.
+# Qualquer pessoa pode conferir que o IdleX-Setup.exe da release saiu deste código:
+#   gh attestation verify IdleX-Setup.exe --repo viniciusprado10/idlex
+# Actions fixadas por SHA de commit (o comentário diz a versão); o Dependabot propõe as novas.
+# `npm run dist` falha se os fuses do IdleX.exe empacotado divergirem do package.json (scripts/dist.js).
+# Dispara ao enviar uma tag vX.Y.Z (a versão do app/package.json precisa ser a mesma).
+name: Release
+on:
+  push:
+    tags: ['v*.*.*']
+permissions:
+  contents: write # criar a release e anexar o instalador
+  id-token: write # assinar a prova de origem (attestation)
+  attestations: write
+concurrency:
+  group: release
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: app
+        shell: bash
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 26
+      - name: Tag e versão batem
+        run: |
+          v="$(node -p "require('./package.json').version")"
+          test "v$v" = "$GITHUB_REF_NAME" || { echo "tag $GITHUB_REF_NAME diferente da versão $v"; exit 1; }
+      - name: Instalar dependências (exatamente as do package-lock.json)
+        run: npm ci
+      - name: Testes unitários
+        run: npx vitest run
+      - name: Verificações de segurança
+        run: node scripts/check-security.js
+      - name: Gerar o instalador
+        run: npm run dist
+      - name: SHA-256
+        run: sha256sum dist/IdleX-Setup.exe | tee dist/IdleX-Setup.exe.sha256
+      - name: Prova de origem (attestation)
+        uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2.4.0
+        with:
+          subject-path: app/dist/IdleX-Setup.exe
+      - name: Publicar na release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha="$(cut -d' ' -f1 dist/IdleX-Setup.exe.sha256)"
+          notes="Instalador gerado pelo GitHub Actions a partir do código desta tag ([registro do build](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID})).
+
+          **SHA-256 do IdleX-Setup.exe:** \`$sha\`
+
+          Para conferir a origem: \`gh attestation verify IdleX-Setup.exe --repo ${GITHUB_REPOSITORY}\`"
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" dist/IdleX-Setup.exe dist/IdleX-Setup.exe.sha256 --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" dist/IdleX-Setup.exe dist/IdleX-Setup.exe.sha256 --title "IdleX ${GITHUB_REF_NAME#v}" --notes "$notes" --latest
+          fi

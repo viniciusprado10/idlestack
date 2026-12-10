@@ -198,6 +198,8 @@ export const VALIDATORS = {
     }
     // verificação diária de atualização das extensões da loja
     if (has(p, 'extensionUpdates')) out.extensionUpdates = { check: bool(obj(p.extensionUpdates).check, 'extensionUpdates.check') };
+    // rodada 8: aviso de versão nova do IdleX (1×/dia)
+    if (has(p, 'appUpdates')) out.appUpdates = { check: bool(obj(p.appUpdates).check, 'appUpdates.check') };
     return out;
   },
   // rodada 6: backup de configurações. Sem dados: o caminho do arquivo é escolhido no diálogo nativo do main
@@ -209,6 +211,8 @@ export const VALIDATORS = {
   // botões do canto: abrir a página de feedback e copiar a chave Pix (endereço e chave fixos no main)
   'app:openFeedback': (p) => noPayload(p),
   'app:copyPix': (p) => noPayload(p),
+  // rodada 8: abre a página fixa das releases (RELEASES_URL), sem dados
+  'app:openRelease': (p) => noPayload(p),
 
   // ---- extensões (fase 3)
   'extensions:analyze': (p) => {
@@ -220,7 +224,8 @@ export const VALIDATORS = {
   },
   'extensions:install': (p) => {
     obj(p);
-    return { token: token(p.token), confirmDanger: p.confirmDanger === true, blockedHosts: hostList(p.blockedHosts) };
+    // confirmDanger: aceito por compatibilidade; quem confirma acesso perigoso é a caixa nativa do main (rodada 8)
+    return { token: token(p.token), confirmDanger: p.confirmDanger === true, blockedHosts: hostList(p.blockedHosts), autoUpdate: p.autoUpdate === true };
   },
   'extensions:discard': (p) => ({ token: token(obj(p).token) }),
   'extensions:setEnabled': (p) => {

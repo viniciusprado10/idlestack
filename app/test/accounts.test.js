@@ -243,7 +243,7 @@ describe('AccountManager: rodada 3 (recriar view, último retângulo, status)', 
   });
 
   it('status traz lastOptimization e autoNote, que sobrevivem à recriação', async () => {
-    expect(mgr.snapshot()[A]).toEqual({ status: 'loading', detail: '', lastOptimization: null, autoNote: null });
+    expect(mgr.snapshot()[A]).toEqual({ status: 'loading', detail: '', lastOptimization: null, autoNote: null, origin: null, downloadBlocked: null });
     const rec = { at: 1, mode: 'light', reason: 'manual', beforeMB: 800, afterMB: 300 };
     mgr.setOptimization(A, rec);
     mgr.setAutoNote(A, 'aguardando você parar de usar esta conta');

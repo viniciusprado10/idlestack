@@ -78,6 +78,10 @@ body { display: flex; flex-direction: column; }
 .cell-head > .usage { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .cell-head > .opt-result { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .cell-head > .spacer { flex: 1 1 0; }
+.cell-head > .origin { flex: 0 1 auto; min-width: 0; max-width: 40%; overflow: hidden; text-overflow: ellipsis; color: var(--muted); font-variant-numeric: tabular-nums; }
+.cell-head > .origin.insecure { color: var(--warn); }
+.cell-head > .dl-note { color: var(--warn); }
+.update-note { color: var(--warn); }
 .cell.focused { border-color: var(--accent); }
 .cell-name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .view-host { flex: 1; min-height: 0; }

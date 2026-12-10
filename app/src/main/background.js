@@ -104,9 +104,33 @@ export function loginItemSettings(enabled) {
   return { openAtLogin: enabled === true, args: [HIDDEN_ARG], name: LOGIN_ITEM_NAME };
 }
 
-/** Configurações que desligam os itens antigos (nome anterior do app). */
-export function legacyLoginItemRemovals() {
-  return LEGACY_LOGIN_ITEM_NAMES.map((name) => ({ openAtLogin: false, name }));
+/** Executáveis que este app já teve (o desenvolvimento roda pelo electron.exe). */
+export const LEGACY_LOGIN_EXES = Object.freeze(['idlex.exe', 'multideck.exe', 'meu-deck.exe', 'electron.exe']);
+
+const winDir = (p) => String(p ?? '').replace(/\//g, '\\').replace(/\\[^\\]*$/, '').toLowerCase();
+const winBase = (p) => String(p ?? '').replace(/\//g, '\\').split('\\').pop().toLowerCase();
+
+/** Caminhos de executável a consultar no registro: os nomes antigos na pasta deste app. */
+export function legacyLoginItemPaths(execPath) {
+  const dir = String(execPath ?? '').replace(/[\\/][^\\/]*$/, '');
+  return dir ? LEGACY_LOGIN_EXES.map((exe) => `${dir}\\${exe}`) : [];
+}
+
+/**
+ * Auditoria rodada 8 (achado 5): configurações que desligam itens antigos de início com o Windows — só os que têm
+ * nome antigo E apontam para um executável deste app (mesma pasta de `execPath`, nome IdleX/MultiDeck/meu-deck/
+ * electron.exe). `launchItems` vem de app.getLoginItemSettings; sem como conferir, não remove nada.
+ */
+export function legacyLoginItemRemovals(launchItems, execPath) {
+  if (!Array.isArray(launchItems) || !execPath) return [];
+  const dir = winDir(execPath);
+  const out = [];
+  for (const item of launchItems) {
+    if (!LEGACY_LOGIN_ITEM_NAMES.includes(item?.name) || typeof item.path !== 'string') continue;
+    if (winDir(item.path) !== dir || !LEGACY_LOGIN_EXES.includes(winBase(item.path))) continue;
+    if (!out.some((o) => o.name === item.name)) out.push({ openAtLogin: false, name: item.name, path: item.path });
+  }
+  return out;
 }
 
 /** Canto superior esquerdo da janela de estacionamento: fora de todas as telas, à direita da última. */

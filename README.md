@@ -2,7 +2,8 @@
 
 Navegador multi-conta para **jogos idle de navegador**, para Windows. Cada conta roda isolada (cookies, login e
 dados próprios), todas lado a lado numa grade ou uma de cada vez, e o app continua rodando minimizado ou na bandeja.
-Código aberto, sem telemetria: nada sai do seu computador além do tráfego dos próprios jogos.
+Código aberto, sem telemetria: além do tráfego dos próprios jogos, só consultas opcionais de versão nova (veja
+[o que sai daqui](#segurança-e-privacidade)).
 
 **Baixar:** [viniciusprado10.github.io/idlex](https://viniciusprado10.github.io/idlex) · **Feedback e bugs:** [Issues](https://github.com/viniciusprado10/idlex/issues/new/choose)
 
@@ -78,8 +79,9 @@ npm run dist           # gera o instalador do Windows em app/dist/
 2. Instale de um destes jeitos:
    - **Loja**: cole o link da extensão na Chrome Web Store ou o ID dela e clique em **Analisar**;
    - **Arquivo .crx…**;
-   - **Pasta…**: extensão descompactada (modo desenvolvedor). Quando os arquivos da pasta mudam, o app reaplica a
-     extensão sozinho.
+   - **Pasta…**: extensão descompactada (modo desenvolvedor). Se você marcar "Atualizar sozinha" na instalação
+     (desligado por padrão), o app reaplica a extensão quando os arquivos da pasta mudam; acesso novo sempre pede
+     revisão.
 3. Leia o relatório (permissões, sites que ela acessa, avisos) e escolha se algum site deve ser bloqueado para ela.
 4. **Toda extensão vem desligada.** Ligue-a em cada conta onde você quer usá-la.
 
@@ -103,17 +105,48 @@ para `extensoes/evo-assistente`. Detalhes, limites e o aviso sobre os termos do 
 - **Não precisa confiar na minha palavra**: o código é aberto. Copie o link deste repositório numa IA (ChatGPT,
   Claude, Gemini…) e peça, por exemplo: *"Audite este repositório: o app envia algum dado do usuário (cookies,
   senhas, logins, histórico) para algum servidor? Liste todo o código que faz acesso à rede."* Ou procure você mesmo:
-  o único arquivo do app que faz acesso à rede é `app/src/main/extensions/download.js` (Chrome Web Store).
+  a rede própria do app passa só por `app/src/main/extensions/download.js` (Chrome Web Store) e
+  `app/src/main/app-update.js` (aviso de versão nova); o `npm run check:security` recusa rede em qualquer outro lugar.
 
 ## Segurança e privacidade
 
 - **Sem telemetria**, sem analytics, sem anúncios, sem ID de máquina. O app não tem servidor.
-- O único tráfego próprio é opcional e ligado a extensões: baixar uma extensão da Chrome Web Store quando você pede
-  e, se a opção estiver ligada, consultar 1× por dia se as extensões da loja têm versão nova.
-- Logins, cookies e senhas ficam só no seu computador, cifrados pelo Chromium, cada conta numa partição isolada.
+- **O que sai daqui** além dos sites que você abre nas contas (tudo desligável no ⚙, nada com o IdleX pausado):
+  - **Versão nova do IdleX** (ligado por padrão): 1× por dia, um `GET` sem cookies para
+    `api.github.com/repos/viniciusprado10/idlex/releases/latest`. Só avisa "Nova versão X disponível"; o botão abre
+    a página de releases do GitHub no seu navegador. Nada é baixado nem instalado sozinho.
+  - **Extensões da loja**: baixar uma extensão quando você pede e, se ligado e houver extensão da loja instalada,
+    consultar 1× por dia se há versão nova — essa consulta leva para `clients2.google.com` (Google) os **IDs e as
+    versões** das suas extensões da loja.
+  - **Login com Google**: só nas páginas `accounts.google.com` o cabeçalho HTTP `User-Agent` ganha `IdleX/1.0` (o
+    Google recusa navegador embutido que se diz Chrome comum). Só esse cabeçalho muda; os jogos veem o UA limpo.
+- Logins, cookies e senhas ficam só no seu computador, cada conta numa partição isolada. Desde a 1.0.1 os cookies
+  são gravados **cifrados** pelo Chromium (chave protegida pelo Windows/DPAPI, fuse `EnableCookieEncryption`); os
+  cookies em texto puro da 1.0.0 continuam valendo (ninguém perde o login) e passam a ser cifrados quando o site os
+  regrava. Voltar para a 1.0.0 depois de abrir a 1.0.1 perde os logins (a 1.0.0 não lê cookies cifrados).
+- Fuses do Electron conferidos no executável a cada build (`scripts/dist.js`): sem `RunAsNode`, `NODE_OPTIONS` e
+  inspetor; integridade do `app.asar` validada; `file://` sem privilégios extras. O app instalado recusa qualquer
+  argumento de linha de comando além de `--hidden` (início com o Windows).
+- Downloads das páginas das contas são bloqueados (aviso "download bloqueado" na célula).
+- Cada célula mostra o endereço atual da conta, vindo do app e não da página: 🔒 = https, ⚠ = sem https. Popups de
+  login têm o título fixo "endereço — conta".
 - O app distribuído recusa porta de depuração e inspetor do Node; os jogos não veem que estão num app Electron.
 - Requisitos e testes de segurança em [docs/SEGURANCA.md](docs/SEGURANCA.md); arquitetura em
   [docs/ARQUITETURA.md](docs/ARQUITETURA.md).
+
+## O que o IdleX NÃO protege
+
+- **Malware no seu computador** (no mesmo usuário do Windows): ele lê a pasta de dados do IdleX como leria a de
+  qualquer navegador. A cifragem dos cookies não segura um programa que roda como você.
+- **Extensões que você liga numa conta** agem com o login daquela conta nos sites que alcançam. O IdleX mostra o
+  relatório, pede confirmação dupla (e uma caixa do próprio Windows) para acesso perigoso, impede o acesso às
+  páginas de login do Google e deixa bloquear conexões — mas "bloquear hosts" só reduz o que a extensão envia
+  (telemetria, servidores conhecidos); não é contenção: uma extensão mal-intencionada com acesso à página pode
+  enviar dados por outros caminhos. Só ligue extensões em que confia.
+- **Sites falsos**: o IdleX não tem lista de sites maliciosos. Antes de digitar uma senha, confira o endereço na
+  barra da célula (🔒 e o host certo) ou no título do popup.
+- **Electron desatualizado**: as correções de segurança do Chromium chegam com versões novas do IdleX. Quando
+  aparecer "Nova versão disponível", atualize.
 
 ## Aviso
 

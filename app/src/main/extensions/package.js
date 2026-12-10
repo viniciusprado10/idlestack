@@ -7,6 +7,7 @@ import crypto from 'node:crypto';
 import { CrxError, idFromPublicKey, isExtensionId, parseCrx3 } from './crx.js';
 import { readZip, safeEntryName, ZIP_LIMITS, ZipError } from './zip.js';
 import { analyzeManifest, isChromeVersion, ManifestError } from './manifest.js';
+import { protectManifest } from './protect.js';
 import { writeFileAtomic, isHostname, sanitizeHostList, MAX_BLOCKED_HOSTS } from '../config.js';
 
 export { isHostname, sanitizeHostList, MAX_BLOCKED_HOSTS };
@@ -112,7 +113,8 @@ export function keyFromManifest(manifest) {
 /**
  * Monta o pacote pendente a partir dos arquivos (Map nome→Buffer) e da chave pública que define o ID.
  * Aplica as transformações da cópia instalada: tira _metadata/ e update_url, fixa "key" (o Electron
- * gera o mesmo ID da loja) e, se houver service worker, a camada de compatibilidade.
+ * gera o mesmo ID da loja), a proteção das páginas de login do Google (S33, protect.js) e, se houver service
+ * worker, a camada de compatibilidade. Assinatura/prova da loja já foram verificadas sobre o pacote original.
  */
 export function buildPending({ files, publicKey, source, storeSigned }) {
   const manifest = parseManifest(files);
@@ -128,7 +130,7 @@ export function buildPending({ files, publicKey, source, storeSigned }) {
   if (files.has(COMPAT_WORKER) || files.has(COMPAT_SHIM)) throw new PackageError('o pacote usa nomes de arquivo reservados do IdleX');
   if (report.serviceWorker && !files.has(report.serviceWorker)) throw new PackageError(`service worker ausente: ${report.serviceWorker}`);
 
-  const out = { ...manifest, key: publicKey.toString('base64') };
+  const out = protectManifest({ ...manifest, key: publicKey.toString('base64') });
   delete out.update_url;
   let compat = false;
   if (report.serviceWorker) {
@@ -361,6 +363,30 @@ export class ExtensionLibrary {
     } catch {
       return false;
     }
+  }
+
+  /**
+   * S33: instalações anteriores à proteção das páginas de login do Google ganham a cópia protegida do manifest.
+   * O chamador já conferiu `verify` (arquivos íntegros); o `treeHash` passa a ser o da cópia nova.
+   * Devolve o `treeHash` novo, ou null se nada mudou.
+   */
+  ensureProtected(id, version) {
+    const meta = this.readMeta(id, version);
+    if (!meta) return null;
+    const dir = this.versionDir(id, version);
+    const file = path.join(dir, 'manifest.json');
+    let manifest;
+    try {
+      manifest = JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, ''));
+    } catch {
+      return null;
+    }
+    const safe = protectManifest(manifest);
+    if (JSON.stringify(safe) === JSON.stringify(manifest)) return null;
+    writeFileAtomic(file, JSON.stringify(safe, null, 2));
+    meta.treeHash = treeHash(readFolder(dir, { skipDot: false }).files);
+    writeFileAtomic(this.metaFile(id, version), JSON.stringify(meta, null, 2));
+    return meta.treeHash;
   }
 
   /** Apaga todas as versões de uma extensão. Devolve false se algo ficou (arquivo em uso). */

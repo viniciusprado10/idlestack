@@ -1,6 +1,8 @@
 // Leitura do manifest.json de uma extensão e relatório de permissões/riscos mostrado antes de instalar.
 // Módulo puro: testado em test/ext-manifest.test.js. Regras próprias (ver docs/SEGURANCA.md, S21/S26–S31).
 
+import { patternCoversProtected, PROTECTION_NOTE } from './protect.js';
+
 export class ManifestError extends Error {}
 
 /**
@@ -72,6 +74,18 @@ export function isBroadHostPattern(p) {
   if (labels.length === 1) return true; // *.com, *.io, *.xn--p1ai, *.123
   if (labels.length === 2 && (SECOND_LEVEL.has(labels[0]) || (labels[1].length === 2 && labels[0].length <= 3))) return true; // *.co.uk, *.com.br
   return false;
+}
+
+/**
+ * Auditoria rodada 8 (achado 3): padrão (não amplo) que alcança um site do Google onde mora o login da conta:
+ * google.com e qualquer subdomínio (inclusive os regionais, google.com.br), ou um host protegido (S33). Esses
+ * exigem confirmação dupla: a extensão agiria com o login Google daquela conta.
+ */
+export function isGooglePattern(p) {
+  if (isBroadHostPattern(p)) return false; // amplo já é perigo por si
+  if (patternCoversProtected(p)) return true;
+  const h = hostOfPattern(p);
+  return Boolean(h) && /(^|\.)google\.com(\.[a-z]{2})?$/.test(h);
 }
 
 /** Lista de strings do manifest; formato inválido ou acima dos limites → ManifestError (recusa). */
@@ -193,8 +207,14 @@ export function analyzeManifest(manifest, { files = [], readText = () => null } 
   const danger = [];
   const broad = [...new Set([...hosts, ...optionalHosts].filter(isBroadHostPattern))];
   if (broad.length) danger.push(`alcança qualquer site da conta (${broad.join(', ')}), inclusive páginas de login`);
+  const google = [...new Set([...hosts, ...optionalHosts].filter(isGooglePattern))];
+  if (google.length) danger.push(`alcança sites do Google (${google.join(', ')}), onde fica o login da sua conta Google`);
   for (const p of [...permissions, ...optionalPermissions]) {
     if (DANGEROUS_PERMISSIONS.includes(p.trim())) danger.push(`permissão "${p}"`);
+  }
+  // o Electron não deixa barrar chrome.scripting nos hosts protegidos (S33): scripting + amplo/Google = perigo
+  if ((broad.length || google.length) && [...permissions, ...optionalPermissions].some((p) => p.trim() === 'scripting')) {
+    danger.push('permissão "scripting" com acesso amplo ou ao Google: pode injetar código até numa página de login do Google aberta na conta (o IdleX não consegue impedir isso)');
   }
 
   const warnings = [];
@@ -206,6 +226,13 @@ export function analyzeManifest(manifest, { files = [], readText = () => null } 
   const cspText = typeof csp === 'string' ? csp : JSON.stringify(csp ?? '');
   if (/unsafe-eval/.test(cspText)) warnings.push('A política de segurança da extensão permite eval (código gerado em tempo de execução).');
   if (manifest.externally_connectable) warnings.push('Aceita mensagens de sites externos (externally_connectable).');
+  // S33: content scripts e requisições da extensão nunca alcançam as páginas de login do Google
+  if ([...hosts, ...optionalHosts].some(patternCoversProtected)) {
+    warnings.push(PROTECTION_NOTE);
+    if ([...permissions, ...optionalPermissions].includes('scripting')) {
+      warnings.push('Limite: com "scripting", o Electron não deixa o IdleX barrar injeção de código por chrome.scripting numa aba que esteja numa página de login do Google.');
+    }
+  }
   const unsupported = permissions.filter((p) => UNSUPPORTED_PERMISSIONS.includes(p));
   if (unsupported.length) warnings.push(`APIs que o IdleX (Electron) não tem: ${unsupported.join(', ')}. Partes da extensão podem não funcionar.`);
 
@@ -262,5 +289,25 @@ export function analyzeManifest(manifest, { files = [], readText = () => null } 
     danger,
     warnings,
     codeHosts,
+  };
+}
+
+/**
+ * Caixa nativa de confirmação de acesso perigoso (auditoria rodada 8, achado 6), mostrada pelo main antes de
+ * instalar/atualizar ou de ligar numa conta. Botão 1 = confirmar; o padrão e o Esc cancelam.
+ */
+export function dangerConfirmDialog({ action, name, danger = [], account = '' }) {
+  const verb = action === 'enable' ? 'Ligar' : action === 'update' ? 'Atualizar' : 'Instalar';
+  const where = action === 'enable' && account ? ` na conta "${account}"` : '';
+  const list = danger.slice(0, 8).map((d) => `• ${d}`).join('\n');
+  return {
+    type: 'warning',
+    buttons: ['Cancelar', `${verb} mesmo assim`],
+    defaultId: 0,
+    cancelId: 0,
+    noLink: true,
+    title: 'Acesso perigoso',
+    message: `${verb} "${name}"${where}?`,
+    detail: `Esta extensão pede acessos perigosos:\n${list}\n\nEla vai agir com o login das contas onde estiver ligada, nos sites que alcança. Só continue se confia no autor.`,
   };
 }

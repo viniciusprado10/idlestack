@@ -2,6 +2,9 @@
 // As funções puras são testadas em test/security.test.js; as que recebem objetos do Electron
 // usam só a API pública e são cobertas pelos testes ponta a ponta.
 import { quietWindowOptions, revealWindow } from './quiet.js';
+import { originInfo, originLabel } from '../shared/origin.js';
+
+export { originInfo, originLabel };
 
 /** S6: uma partição persistente por conta. */
 export function accountPartition(id) {
@@ -243,14 +246,48 @@ export function isDownloadBlocked(filename) {
  * `denyNow(permission)`: recusa extra do momento. I-a (rodada 5): com as contas estacionadas, a tela cheia de
  * uma conta traria a janela principal minimizada de volta para a tela; ela é recusada até o usuário voltar.
  */
-export function configureSession(ses, { denyNow = () => false } = {}) {
+export function configureSession(ses, { denyNow = () => false, onDownloadBlocked = () => {} } = {}) {
   const allowed = (permission) => isPermissionAllowed(permission) && !denyNow(permission);
   ses.setPermissionRequestHandler((_wc, permission, callback) => callback(allowed(permission)));
   ses.setPermissionCheckHandler((_wc, permission) => allowed(permission));
   ses.setDevicePermissionHandler(() => false);
-  ses.on('will-download', (event, item) => {
-    if (isDownloadBlocked(item.getFilename())) event.preventDefault();
+  // auditoria rodada 8 (achado 8): download negado por padrão (qualquer tipo); a UI mostra "download bloqueado"
+  ses.on('will-download', (event, item, wc) => {
+    event.preventDefault();
+    try {
+      onDownloadBlocked(cleanFileName(item?.getFilename?.()), wc ?? null);
+    } catch {}
   });
+  // achado 11: escolha de dispositivo HID/serial/USB pedida pela página → nenhum (S13)
+  for (const ev of SELECT_DEVICE_EVENTS) {
+    ses.on?.(ev, (event, _details, callback) => {
+      event.preventDefault();
+      if (typeof callback === 'function') callback('');
+    });
+  }
+}
+
+/** Eventos de sessão em que a página pede para escolher um dispositivo (Electron 45): sempre negados. */
+export const SELECT_DEVICE_EVENTS = Object.freeze(['select-hid-device', 'select-serial-port', 'select-usb-device']);
+
+/** Bluetooth (evento do webContents): negado em contas e popups. */
+export function denyBluetooth(wc) {
+  wc.on?.('select-bluetooth-device', (event, _devices, callback) => {
+    event.preventDefault();
+    if (typeof callback === 'function') callback('');
+  });
+}
+
+/** Nome de arquivo para o aviso: sem caracteres de controle, no máximo 80 caracteres. */
+export function cleanFileName(name) {
+  return String(name ?? '').replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g, '').trim().slice(0, 80);
+}
+
+/** Título fixo de um popup de conta: "endereço — nome da conta" (a página não muda; ver hardenAccountContents). */
+export function popupTitle(url, accountName) {
+  const label = originLabel(originInfo(url)) || '…';
+  const name = String(accountName ?? '').trim();
+  return name ? `${label} — ${name}` : label;
 }
 
 /**
@@ -289,7 +326,7 @@ export function popupAllowed({ now, lastInputAt, parked }) {
  * Aplica as regras de navegação a um webContents de conta (e aos popups que ele abrir).
  * `mayOpenPopup()`: gesto recente e não estacionada (popupAllowed); sem ela, nenhum popup abre.
  */
-export function hardenAccountContents(wc, { mayOpenPopup = () => false } = {}) {
+export function hardenAccountContents(wc, { mayOpenPopup = () => false, accountName = () => '' } = {}) {
   const guard = (event, url) => {
     if (!isNavigationAllowed(url)) event.preventDefault();
   };
@@ -311,10 +348,29 @@ export function hardenAccountContents(wc, { mayOpenPopup = () => false } = {}) {
       },
     };
   });
+  denyBluetooth(wc);
   wc.on('did-create-window', (child, details) => {
     hardenPopupContents(child.webContents, wc.getURL());
+    pinPopupTitle(child, details?.url, accountName);
     if (details?.url === 'about:blank' || !details?.url) holdBlankPopup(child);
     else revealWindow(child); // modo de teste e2e: sem roubar o foco
+  });
+}
+
+/**
+ * Rodada 8 (achado 2): o título do popup é do main ("endereço — conta"); a página não troca (page-title-updated
+ * bloqueado, como nas janelas de extensão) e o endereço acompanha cada navegação.
+ */
+export function pinPopupTitle(child, url, accountName = () => '') {
+  const set = (u) => {
+    if (!child.isDestroyed?.()) child.setTitle?.(popupTitle(u, accountName()));
+  };
+  child.on?.('page-title-updated', (e) => e.preventDefault());
+  set(url);
+  const pwc = child.webContents;
+  pwc?.on?.('did-navigate', (_e, u) => set(u));
+  pwc?.on?.('did-navigate-in-page', (_e, u, isMainFrame) => {
+    if (isMainFrame !== false) set(u);
   });
 }
 
@@ -360,6 +416,25 @@ export function hardenPopupContents(wc, openerUrl) {
   });
   stopDisallowedNavigations(wc, (url) => url === 'about:blank' || (isNavigationAllowed(url) && isPopupNavigationAllowed(openerUrl, url)));
   wc.setWindowOpenHandler(() => ({ action: 'deny' })); // popup não abre outro popup
+  denyBluetooth(wc);
+}
+
+/**
+ * Auditoria rodada 8 (achado 12): todo webContents nasce negando janelas e navegação. Quem tem regra própria
+ * (UI, contas, popups, extensões) instala a sua depois e o setWindowOpenHandler dela substitui este; o guarda
+ * de navegação só barra o que sai de http(s)/chrome-extension/arquivo da UI.
+ */
+export function denyByDefault(wc) {
+  wc.setWindowOpenHandler?.(() => ({ action: 'deny' }));
+  wc.on?.('will-navigate', (event, url) => {
+    if (!isDefaultNavigationAllowed(wc, url)) event.preventDefault();
+  });
+  denyBluetooth(wc);
+}
+
+/** Navegação permitida pelo guarda padrão: http(s) e chrome-extension:// (contas, popups, extensões). */
+export function isDefaultNavigationAllowed(_wc, url) {
+  return /^(https?|chrome-extension):/i.test(String(url ?? ''));
 }
 
 /** A UI nunca navega nem abre janelas. */

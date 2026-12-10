@@ -1,5 +1,57 @@
 # Progresso — quadro do agente mestre
 
+## Rodada 8 — 2026-12-10 (auditoria de segurança independente + correções, versão 1.0.1)
+
+**Achados e correções** (todos com teste; ver S19, S21, S23, S28, S30, S34, S35 em [SEGURANCA](SEGURANCA.md))
+1. ALTA — fuses: a 1.0.0 saiu sem `EnableCookieEncryption`/`EnableEmbeddedAsarIntegrityValidation` e com
+   `GrantFileProtocolExtraPrivileges` ligado (confirmado lendo o `IdleX.exe`). Corrigido no package.json; lista
+   exigida em `app/scripts/fuses.js`; `check-security` confere o package.json e `dist.js` lê os fuses do executável
+   empacotado (`@electron/fuses`) e falha se divergirem.
+   **Migração de cookies (testada)**: perfil criado pelo `win-unpacked` da 1.0.0 (`--user-data-dir` de teste,
+   conta com servidor local que grava cookie persistente) → banco `Cookies` com `value` em texto e
+   `encrypted_value` vazio. Aberto pelo mesmo Electron 45.6.2 com o fuse de cifragem ligado: o cookie antigo foi
+   lido (login preservado), um cookie novo foi gravado cifrado (`value` vazio, `encrypted_value` com 77 bytes) e
+   os dois voltaram na reabertura. Ou seja: **ninguém perde o login ao atualizar**; os cookies antigos ficam em
+   texto até o site regravá-los. **Voltar para a 1.0.0** depois de abrir a 1.0.1 perde os logins (o Electron sem o
+   fuse não leu nenhum cookie do perfil) — avisado no README.
+2. MÉDIA — endereço confiável: origem calculada no main (`did-navigate`/`did-navigate-in-page`) e mostrada na barra
+   da célula (`🔒 host` / `⚠ host (sem https)`, IDN em punycode); popups com título fixo "endereço — conta"
+   (`page-title-updated` bloqueado). `src/shared/origin.js`.
+3. MÉDIA — manifest: hosts do Google (google.com, subdomínios, regionais e protegidos da S33) e `scripting` com host
+   amplo/Google viram perigo (confirmação dupla).
+4. MÉDIA — aviso de versão nova (`src/main/app-update.js`, S34): 1×/dia, ligado por padrão, desligável no ⚙,
+   nada na pausa; exceção estreita no check-security; README "o que sai daqui".
+5. BAIXA — migração da pasta antiga só com `config.json` na forma do app (`version: 1` + `accounts`); itens antigos
+   de início com o Windows só removidos se apontarem para executável da pasta deste app.
+6. BAIXA — acesso perigoso: caixa nativa do main ao instalar, atualizar e ligar numa conta; o `confirmDanger` da UI
+   continua no IPC (compatível) mas não decide.
+7. BAIXA — atualização automática por pasta: desligada por padrão em instalações novas (caixa no diálogo);
+   instalações existentes mantêm a escolha (Evo Assistente segue igual).
+8. BAIXA — downloads das contas sempre negados, aviso "⬇ download bloqueado" na célula.
+9. BAIXA — app empacotado sai com qualquer argumento além de `--hidden` e `--updated` (este é passado pelo NSIS do
+   electron-builder ao abrir depois de atualizar; conferido no template). Chromium aceita `-x` e `/x` no Windows.
+10. INFO — `blockedHosts` documentado como redução de telemetria, não contenção (S30, README).
+11. BAIXA — seleção de dispositivo Bluetooth/HID/serial/USB negada (contas, popups, sessão).
+12. INFO — `denyByDefault` em todo webContents criado (sem janelas, navegação só http(s)/chrome-extension) antes das
+    regras próprias.
+13/14. INFO — UA do login Google e consulta diária da loja (IDs e versões → clients2.google.com) no README e no ⚙.
+15. INFO — Evo Assistente: o jogo é a âncora de confiança (shadow root aberto, porta interceptável) em
+    `docs/extensoes/evo-assistente.md`.
+16. Processo — actions fixadas por SHA (checkout v4.4.0, configure-pages v5.0.0, upload-pages-artifact v3.0.1,
+    deploy-pages v4.0.5, setup-node v4.4.0, attest-build-provenance v2.4.0); `.github/dependabot.yml` (npm em /app e
+    github-actions, semanal).
+
+**Discordâncias**: nenhuma de mérito. Ajustes: no item 9 `--updated` também é aceito (o instalador o usa); no item 4
+o aviso abre `RELEASES_URL` (`/releases/latest`) e não a URL da tag, para nada da resposta virar endereço.
+
+**Testes**: Vitest 509/509 (31 arquivos; novo `test/rodada8.test.js`) · Playwright 58 ok + 1 pulado + 1 instável
+(o antigo "M3: Limpar dados" falhou na suíte e passou isolado) · check-security ok · `npm run dist` ok com a
+checagem de fuses no `IdleX.exe` (1.0.1). Prova extra: uma cópia do `win-unpacked` com 1 byte do `app.asar`
+alterado não abre ("ASAR Integrity Violation"); a original sai na hora com argumento extra (`--user-data-dir`).
+
+**Pendências**: assinatura de código (S23); regra de firewall (S20) só por revisão.
+
+
 ## Rodada 7 — 2026-12-10 (atualização de extensões + IdleX + release 1.0.0)
 
 **Feito**
@@ -18,6 +70,9 @@
   grava RELEASE = true, confere no app.asar e volta para dev. O `win-unpacked` abriu e fechou normalmente.
 - Repositório público preparado (sem git): `.gitignore`, `LICENSE` (MIT), `README.md` novo, CLAUDE.md neutro;
   relatórios de estudo de terceiros ficam fora do repositório.
+
+- S33: extensões de terceiros não alcançam as páginas de login/conta do Google (`exclude_matches` na cópia instalada +
+  `onBeforeRequest` contra requisições de extensão; aviso no relatório). Testes: `test/ext-protecao.test.js` + e2e.
 
 **Pendências**: assinatura de código (SmartScreen avisa); testar instalação real e o início com o Windows no app
 instalado; validar Evo Assistente no jogo real.

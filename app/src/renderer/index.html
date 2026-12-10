@@ -19,6 +19,7 @@
       <select id="audio-mode" class="select" aria-label="Som das contas" title="Quais contas tocam som"></select>
       <span class="spacer"></span>
       <span class="summary" id="summary"></span>
+      <span class="update-note" id="update-note" role="status" hidden><span id="update-text"></span> <button type="button" id="btn-update" title="Abre a página da versão nova no GitHub, no seu navegador">Ver</button></span>
       <span class="usage app-usage" id="app-usage" title="RAM e CPU de todo o IdleX (todas as contas, GPU e janela principal)" hidden></span>
       <button type="button" id="btn-pause" aria-pressed="false" title="Fechar os jogos de todas as contas sem desligá-las (Ctrl+Shift+P)">⏸ Pausar tudo</button>
       <button type="button" id="btn-optimize-all" title="Otimizar a memória de todas as contas ligadas, uma de cada vez (não recarrega os jogos)">🧹 Otimizar todas</button>
@@ -144,7 +145,16 @@
         <fieldset class="settings-group">
           <legend>Extensões</legend>
           <label class="check"><input type="checkbox" name="extUpdates" id="settings-ext-updates" /> Verificar 1× por dia se as extensões da Chrome Web Store têm versão nova</label>
-          <p class="hint">Só consulta a loja se houver extensão da loja instalada, e nunca com o IdleX pausado. Nunca atualiza sozinho: a versão nova aparece em 🧩 Extensões para você revisar.</p>
+          <p class="hint">Só consulta a loja se houver extensão da loja instalada, e nunca com o IdleX pausado. A consulta leva à clients2.google.com (Google) os IDs e as versões das extensões da loja instaladas. Nunca atualiza sozinho: a versão nova aparece em 🧩 Extensões para você revisar.</p>
+        </fieldset>
+        <fieldset class="settings-group">
+          <legend>Versão do IdleX</legend>
+          <label class="check"><input type="checkbox" name="appUpdates" id="settings-app-updates" /> Avisar quando houver versão nova do IdleX (consulta 1× por dia)</label>
+          <p class="hint">Um pedido sem cookies a api.github.com (página pública de versões do IdleX), nunca com o IdleX pausado. Só avisa: baixar e instalar é com você, pela página do GitHub.</p>
+        </fieldset>
+        <fieldset class="settings-group">
+          <legend>O que sai deste computador</legend>
+          <p class="hint">Além dos sites que você abre nas contas: a consulta de versão acima (se ligada); a da loja de extensões (se ligada e houver extensão da loja); e, nas páginas de login do Google (accounts.google.com), o navegador se apresenta como "IdleX" — só esse cabeçalho muda, para o Google aceitar o login. Nada de telemetria.</p>
         </fieldset>
         <fieldset class="settings-group">
           <legend>Backup</legend>
@@ -206,6 +216,7 @@
           <p class="hint">Marcados = bloqueados nas contas onde a extensão estiver ligada (vale para a conta inteira).</p>
           <div id="ext-review-block" class="block-list"></div>
         </div>
+        <label class="check" id="ext-auto-update-box" hidden><input type="checkbox" id="ext-auto-update" /> Atualizar sozinha quando os arquivos desta pasta mudarem (só para pastas que você controla; acesso novo sempre pede revisão)</label>
         <div class="actions">
           <button type="button" id="ext-review-cancel">Cancelar</button>
           <button type="button" class="primary" id="ext-install">Instalar</button>

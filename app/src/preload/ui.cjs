@@ -43,9 +43,12 @@ contextBridge.exposeInMainWorld('deck', {
   resumeAll: () => call('app:resume'),
   openFeedback: () => call('app:openFeedback'),
   copyPix: () => call('app:copyPix'), // → a chave copiada
+  openRelease: () => call('app:openRelease'), // página fixa da versão nova (links.js)
   // extensões (fase 3). source: 'store' (input = link/ID) | 'file' | 'folder' (o main abre o diálogo nativo)
   analyzeExtension: (source, input) => call('extensions:analyze', source === 'store' ? { source, input } : { source }),
-  installExtension: (token, confirmDanger, blockedHosts) => call('extensions:install', { token, confirmDanger: confirmDanger === true, blockedHosts }),
+  // autoUpdate (só pasta): reinstalar sozinha quando a pasta mudar; desligado se não vier true
+  installExtension: (token, confirmDanger, blockedHosts, autoUpdate) =>
+    call('extensions:install', { token, confirmDanger: confirmDanger === true, blockedHosts, autoUpdate: autoUpdate === true }),
   discardExtension: (token) => call('extensions:discard', { token }),
   setExtensionEnabled: (id, accountId, enabled) => call('extensions:setEnabled', { id, accountId, enabled }),
   updateExtension: (patch) => call('extensions:update', patch),

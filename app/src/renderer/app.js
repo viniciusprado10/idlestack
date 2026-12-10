@@ -1,4 +1,5 @@
 import { bestColumns, fitZoom } from '../shared/layout.js';
+import { originLabel } from '../shared/origin.js';
 import {
   ACCOUNT_COLORS,
   COLOR_LABELS,
@@ -392,7 +393,10 @@ function buildCell(id) {
     el('header', { class: 'cell-head' },
       el('span', { class: 'dot', 'aria-hidden': 'true' }),
       el('span', { class: 'cell-name' }),
+      // rodada 8: endereço atual (vem do main; a página não controla esta barra)
+      el('small', { class: 'origin' }),
       el('small', { class: 'st' }),
+      el('small', { class: 'dl-note', role: 'status', hidden: true }),
       el('span', { class: 'usage', hidden: true },
         el('span', { class: 'lvl-icon', 'aria-hidden': 'true' }),
         el('span', { class: 'usage-text' }),
@@ -446,6 +450,17 @@ function updateCell(cell, acc) {
   const stEl = cell.querySelector('.st');
   stEl.className = `st st-${st}`;
   stEl.textContent = st === 'paused' ? PAUSED_CELL_TEXT : state.status[acc.id]?.detail || STATUS_LABEL[st] || st;
+  const origin = state.status[acc.id]?.origin ?? null;
+  const originEl = cell.querySelector('.origin');
+  const label = st === 'paused' ? '' : originLabel(origin);
+  setText(originEl, label);
+  originEl.classList.toggle('insecure', Boolean(label) && origin?.secure !== true);
+  setAttr(originEl, 'title', label ? (origin?.secure ? `Endereço atual da conta: ${origin.host} (conexão https)` : 'Endereço atual sem https: não digite senhas aqui') : null);
+  const dl = state.status[acc.id]?.downloadBlocked ?? null;
+  const dlEl = cell.querySelector('.dl-note');
+  setHidden(dlEl, !dl);
+  setText(dlEl, dl ? '⬇ download bloqueado' : '');
+  setAttr(dlEl, 'title', dl ? `O IdleX não baixa arquivos das contas${dl.name ? ` (${dl.name})` : ''}.` : null);
   const reload = cell.querySelector('.reload');
   reload.disabled = isPaused();
   setAttr(reload, 'title', isPaused() ? PAUSED_ACTION_HINT : 'Recarregar');
@@ -619,6 +634,10 @@ function renderToolbar() {
   if (running.length) parts.push(isPaused() ? 'pausado' : `${ok}/${running.length} online`);
   if (groupName) parts.push(`grade: ${groupName}`);
   $('#summary').textContent = parts.join(' · ');
+  // rodada 8: versão nova do IdleX (o main só manda o número; o botão abre a página fixa das releases)
+  const newer = typeof state.appUpdate?.available === 'string' ? state.appUpdate.available : null;
+  setHidden($('#update-note'), !newer);
+  setText($('#update-text'), newer ? `Nova versão ${newer} disponível` : '');
   paintOptimizeAll();
   paintPause(running.length);
 }
@@ -965,6 +984,7 @@ function openSettingsDialog() {
   $('#settings-close').value = ['ask', 'tray', 'quit'].includes(close) ? close : 'ask';
   $('#settings-login').checked = cfg().startWithWindows === true;
   $('#settings-ext-updates').checked = cfg().extensionUpdates?.check !== false;
+  $('#settings-app-updates').checked = cfg().appUpdates?.check !== false;
   fillAlertFields();
   $('#settings-backup-status').hidden = true;
   showDialog(dlgSettings);
@@ -988,6 +1008,7 @@ $('#form-settings').addEventListener('submit', async (e) => {
       startWithWindows: $('#settings-login').checked,
       alerts: { enabled: $('#settings-alerts').checked, sound: $('#settings-alerts-sound').checked },
       extensionUpdates: { check: $('#settings-ext-updates').checked },
+      appUpdates: { check: $('#settings-app-updates').checked },
     });
     dlgSettings.close();
   } catch (err) {
@@ -1262,6 +1283,10 @@ function showReview({ token, report }) {
   $('#ext-review-danger-list').replaceChildren(...tags(lines.danger));
   $('#ext-danger-ok').checked = false;
   $('#ext-review-block').replaceChildren(blockEditor(pendingExt.choices));
+  // rodada 8: atualização automática por pasta começa desligada; só aparece para pasta ainda sem a opção
+  const installed = cfg().extensions.find((e) => e.id === report.id);
+  setHidden($('#ext-auto-update-box'), report.source !== 'folder' || Boolean(installed?.sourcePath));
+  $('#ext-auto-update').checked = false;
   setText($('#ext-install'), report.installedVersion ? 'Atualizar' : 'Instalar');
   review.hidden = false;
   review.scrollIntoView({ block: 'nearest' });
@@ -1288,7 +1313,8 @@ $('#ext-install').addEventListener('click', async () => {
   const hosts = checkedHosts(pendingExt.choices);
   setExtBusy('Instalando…');
   try {
-    const res = await deck.installExtension(token, danger && dangerArmed, hosts);
+    const auto = !$('#ext-auto-update-box').hidden && $('#ext-auto-update').checked;
+    const res = await deck.installExtension(token, danger && dangerArmed, hosts, auto);
     pendingExt = null; // o token já foi usado
     review.hidden = true;
     setText(extNotice, res?.reloaded?.length ? `Atualizada. ${reloadNotice(res.reloaded, cfg().accounts)}` : 'Instalada. Ligue-a nas contas onde quiser usar.');
@@ -1435,6 +1461,7 @@ $('#btn-copy-pix').addEventListener('click', async () => {
   }
 });
 $('#btn-feedback').addEventListener('click', () => window.deck.openFeedback().catch(() => {}));
+$('#btn-update').addEventListener('click', () => window.deck.openRelease().catch(() => {}));
 $('#btn-view-all').addEventListener('click', () => act(() => deck.setViewGroup(null)));
 
 for (const b of document.querySelectorAll('[data-layout]')) {

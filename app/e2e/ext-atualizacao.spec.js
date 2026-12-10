@@ -44,7 +44,7 @@ test('pasta: arquivo mudou → reinstala e recarrega sozinho; host novo → pend
     dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [f] });
   }, src);
   const { token } = await win.evaluate(() => window.deck.analyzeExtension('folder'));
-  const { id: extId } = await win.evaluate((t) => window.deck.installExtension(t, false, []), token);
+  const { id: extId } = await win.evaluate((t) => window.deck.installExtension(t, false, [], true), token);
   const acc = await win.evaluate((u) => window.deck.addAccount('A', u), `http://127.0.0.1:${port}/jogo`);
   await win.evaluate(([e, a]) => window.deck.setExtensionEnabled(e, a, true), [extId, acc.id]);
   await expect.poll(() => marca(app, acc.id).catch(() => null), { timeout: 20_000 }).toBe('sim');

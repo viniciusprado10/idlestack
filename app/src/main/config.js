@@ -44,6 +44,7 @@ export function defaults() {
     accounts: [],
     extensions: [], // extensões instaladas; cada uma começa desligada em todas as contas
     extensionUpdates: { check: true, lastCheck: null }, // loja: verificação 1×/dia (nunca instala sozinho)
+    appUpdates: { check: true, lastCheck: null }, // rodada 8: aviso de versão nova do IdleX (1×/dia, só avisa)
     pendingDeletes: [], // contas removidas cuja pasta Partitions/acct-<id> será apagada no próximo início
   };
 }
@@ -248,6 +249,10 @@ export function sanitizeConfig(raw) {
     extensionUpdates: {
       check: raw.extensionUpdates?.check !== false,
       lastCheck: Number.isFinite(raw.extensionUpdates?.lastCheck) && raw.extensionUpdates.lastCheck >= 0 ? raw.extensionUpdates.lastCheck : null,
+    },
+    appUpdates: {
+      check: raw.appUpdates?.check !== false,
+      lastCheck: Number.isFinite(raw.appUpdates?.lastCheck) && raw.appUpdates.lastCheck >= 0 ? raw.appUpdates.lastCheck : null,
     },
     pendingDeletes: [...new Set(Array.isArray(raw.pendingDeletes) ? raw.pendingDeletes : [])]
       .filter((id) => isUuid(id) && !seen.has(id))

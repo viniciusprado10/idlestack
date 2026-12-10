@@ -12,6 +12,7 @@ import {
   closeAnswer,
   decideClose,
   isHiddenLaunch,
+  legacyLoginItemPaths,
   legacyLoginItemRemovals,
   loginItemSettings,
   needsLoginConfirm,
@@ -75,10 +76,18 @@ describe('iniciar com o Windows', () => {
   it('sempre com --hidden; ligado só com true', () => {
     expect(loginItemSettings(true)).toEqual({ openAtLogin: true, args: [HIDDEN_ARG], name: 'IdleX' });
     expect(loginItemSettings(false)).toEqual({ openAtLogin: false, args: ['--hidden'], name: 'IdleX' });
-    expect(legacyLoginItemRemovals()).toEqual([
-      { openAtLogin: false, name: 'MultiDeck' },
-      { openAtLogin: false, name: 'meu-deck' },
-    ]);
+    // rodada 8: só itens de nome antigo que apontam para um executável da pasta deste app
+    const exe = 'C:\\Users\\x\\AppData\\Local\\Programs\\idlex\\IdleX.exe';
+    const items = [
+      { name: 'MultiDeck', path: 'C:\\Users\\x\\AppData\\Local\\Programs\\idlex\\MultiDeck.exe' },
+      { name: 'meu-deck', path: 'C:\\Outro\\meu-deck.exe' }, // outra pasta: fica
+      { name: 'MultiDeck', path: 'C:\\Users\\x\\AppData\\Local\\Programs\\idlex\\malware.exe' }, // outro exe: fica
+      { name: 'OutroApp', path: exe }, // outro nome: fica
+    ];
+    expect(legacyLoginItemRemovals(items, exe)).toEqual([{ openAtLogin: false, name: 'MultiDeck', path: items[0].path }]);
+    expect(legacyLoginItemRemovals(undefined, exe)).toEqual([]);
+    expect(legacyLoginItemRemovals(items, '')).toEqual([]);
+    expect(legacyLoginItemPaths(exe)).toContain('C:\\Users\\x\\AppData\\Local\\Programs\\idlex\\electron.exe');
     expect(loginItemSettings('true').openAtLogin).toBe(false);
   });
   it('isHiddenLaunch', () => {

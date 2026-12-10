@@ -9,7 +9,9 @@ import { ExtensionLibrary, PackageError, pendingFromCrx, treeHash } from './pack
 import { compareVersions, folderUpdateDecision, newerVersions, permissionDiff, shouldCheckStore } from './updates.js';
 import { MAX_EXTENSIONS, MAX_EXTENSIONS_PER_ACCOUNT, sanitizeHostList } from '../config.js';
 import { blockedHostPatterns, hardenExtensionPageContents, webPrefsForExtensionPage } from '../security.js';
+import { protectedRequestPatterns, shouldCancelRequest } from './protect.js';
 import { quietWindowOptions, revealWindow } from '../quiet.js';
+import { dangerConfirmDialog } from './manifest.js';
 
 export class ExtensionError extends Error {}
 
@@ -30,8 +32,10 @@ export class ExtensionManager {
   /**
    * dir: userData/extensions; getConfig(); updateConfig(mutator); sessionFor(accountId) (sessão já configurada);
    * isRunning(accountId); reloadAccount(accountId); getWin(); onChange().
+   * askDanger({ action, name, danger, account }) → Promise<boolean>: confirmação de acesso perigoso; o padrão é a
+   * caixa NATIVA do main (auditoria rodada 8, achado 6). O `confirmDanger` que a UI manda não decide nada.
    */
-  constructor({ dir, getConfig, updateConfig, sessionFor, isRunning, reloadAccount, getWin, onChange, isPaused }) {
+  constructor({ dir, getConfig, updateConfig, sessionFor, isRunning, reloadAccount, getWin, onChange, isPaused, askDanger }) {
     this.library = new ExtensionLibrary(dir);
     this.getConfig = getConfig;
     this.updateConfig = updateConfig;
@@ -53,6 +57,15 @@ export class ExtensionManager {
     this.debounce = new Map(); // extId → timer
     this.folderQueue = new Map(); // extId → Promise (verificações da mesma pasta em fila)
     this.storeCheck = { running: null, error: null };
+    this.askDanger = askDanger ?? ((opts) => this.nativeDangerConfirm(opts));
+  }
+
+  /** Caixa de confirmação nativa (fora da UI): a UI comprometida não instala nem liga acesso perigoso sozinha. */
+  async nativeDangerConfirm(opts) {
+    const win = this.getWin();
+    const box = dangerConfirmDialog(opts);
+    const { response } = win ? await dialog.showMessageBox(win, box) : await dialog.showMessageBox(box);
+    return response === 1;
   }
 
   /** Na partida: apaga pastas de extensões que saíram do config e confere as pastas de origem. */
@@ -205,6 +218,12 @@ export class ExtensionManager {
         this.errors.set(ext.id, 'os arquivos da extensão foram alterados ou sumiram; reinstale');
         continue;
       }
+      // S33: cópia instalada antes da proteção ganha o manifest protegido (já verificada acima)
+      const newHash = this.library.ensureProtected(ext.id, ext.version);
+      if (newHash) {
+        this.metaCache.delete(`${ext.id}@${ext.version}`);
+        wantedHash.set(ext.id, `${ext.version}#${newHash}`);
+      }
       try {
         const loaded = await ses.extensions.loadExtension(this.library.versionDir(ext.id, ext.version), { allowFileAccess: false });
         if (loaded.id !== ext.id) {
@@ -221,14 +240,19 @@ export class ExtensionManager {
     this.applyBlocked(accountId, ses, wanted);
   }
 
-  /** Bloqueio de hosts: união dos `blockedHosts` das extensões ligadas na conta. Nunca toca em cabeçalhos (S5). */
+  /**
+   * Bloqueio de hosts: união dos `blockedHosts` das extensões ligadas na conta + proteção fixa das páginas de
+   * login do Google contra requisições de extensão (S33). O Electron tem um só `onBeforeRequest` por sessão: os
+   * dois vivem no mesmo filtro. Nunca toca em cabeçalhos (S5).
+   */
   applyBlocked(accountId, ses, wanted = this.enabledFor(accountId)) {
     const hosts = sanitizeHostList([...new Set(wanted.flatMap((e) => e.blockedHosts))].slice(0, 256));
-    if (!hosts.length) {
+    if (!wanted.length) {
       ses.webRequest.onBeforeRequest(null);
       return;
     }
-    ses.webRequest.onBeforeRequest({ urls: blockedHostPatterns(hosts) }, (_details, cb) => cb({ cancel: true }));
+    const urls = [...blockedHostPatterns(hosts), ...protectedRequestPatterns()];
+    ses.webRequest.onBeforeRequest({ urls }, (details, cb) => cb({ cancel: shouldCancelRequest(details, hosts) }));
   }
 
   /** Reaplica nas contas ligadas e recarrega a página das que mudaram. Devolve as contas recarregadas. */
@@ -338,22 +362,31 @@ export class ExtensionManager {
     return true;
   }
 
-  /** Instala o pacote analisado. Extensão nova começa DESLIGADA em todas as contas. */
-  async install({ token, confirmDanger, blockedHosts }) {
+  /**
+   * Instala o pacote analisado. Extensão nova começa DESLIGADA em todas as contas. Acesso perigoso: confirmação
+   * nativa do main (o `confirmDanger` da UI é aceito por compatibilidade e ignorado). `autoUpdate` (só pasta):
+   * desligado por padrão; o usuário liga no diálogo (auditoria rodada 8, achado 7).
+   */
+  async install({ token, blockedHosts, autoUpdate = false }) {
     this.prunePending();
     const entry = this.pending.get(token);
     if (!entry) fail('a análise expirou; analise de novo');
     const { pending } = entry;
-    if (pending.report.danger.length && confirmDanger !== true) fail('esta extensão pede acessos perigosos: é preciso confirmar duas vezes');
+    if (pending.report.danger.length) {
+      const ok = await this.askDanger({ action: this.getConfig().extensions.some((e) => e.id === pending.id) ? 'update' : 'install', name: pending.report.name, danger: pending.report.danger });
+      if (!ok) fail('instalação cancelada: os acessos perigosos não foram confirmados');
+      if (this.pending.get(token) !== entry) fail('a análise expirou; analise de novo');
+    }
     this.pending.delete(token);
-    return this.commit(pending, blockedHosts);
+    return this.commit(pending, blockedHosts, { autoUpdate: autoUpdate === true });
   }
 
   /**
    * Instala um pacote já verificado (cópia atômica) e grava o config. Atualização mantém as contas ligadas e
-   * recarrega as abertas. Instalação por pasta guarda a origem; a atualização automática nasce ligada.
+   * recarrega as abertas. Instalação por pasta guarda a origem; a atualização automática só liga se o usuário
+   * pediu (`autoUpdate`); as já instaladas mantêm a escolha que tinham.
    */
-  async commit(pending, blockedHosts) {
+  async commit(pending, blockedHosts, { autoUpdate = false } = {}) {
     this.library.install(pending);
     this.metaCache.delete(`${pending.id}@${pending.version}`);
     const existing = this.getConfig().extensions.find((e) => e.id === pending.id);
@@ -365,7 +398,7 @@ export class ExtensionManager {
         item.blockedHosts = blockedHosts;
         if (item.page && !pending.report.pages.includes(item.page)) item.page = null;
         if (pending.sourcePath) {
-          if (!item.sourcePath) item.autoUpdate = true;
+          if (!item.sourcePath) item.autoUpdate = autoUpdate === true;
           item.sourcePath = pending.sourcePath;
         }
       } else {
@@ -377,7 +410,7 @@ export class ExtensionManager {
           blockedHosts,
           page: null,
           sourcePath: pending.sourcePath ?? null,
-          autoUpdate: Boolean(pending.sourcePath),
+          autoUpdate: Boolean(pending.sourcePath) && autoUpdate === true,
         });
       }
     });
@@ -404,6 +437,14 @@ export class ExtensionManager {
     const on = ext.enabledAccounts.includes(accountId);
     if (on === enabled) return { reloaded: [] };
     if (enabled && this.enabledFor(accountId).length >= MAX_EXTENSIONS_PER_ACCOUNT) fail(`máximo de ${MAX_EXTENSIONS_PER_ACCOUNT} extensões por conta`);
+    // rodada 8 (achado 6): ligar numa conta uma extensão com acesso perigoso pede a confirmação nativa
+    const danger = enabled ? (this.meta(ext.id, ext.version)?.report?.danger ?? []) : [];
+    if (danger.length) {
+      const account = this.getConfig().accounts.find((a) => a.id === accountId);
+      const ok = await this.askDanger({ action: 'enable', name: ext.name, danger, account: account?.name ?? '' });
+      if (!ok) fail('não ligada: os acessos perigosos não foram confirmados');
+      if (this.find(id).enabledAccounts.includes(accountId)) return { reloaded: [] };
+    }
     this.updateConfig((d) => {
       const item = d.extensions.find((e) => e.id === id);
       item.enabledAccounts = enabled ? [...item.enabledAccounts, accountId] : item.enabledAccounts.filter((a) => a !== accountId);
@@ -642,9 +683,9 @@ export class ExtensionManager {
 
   /**
    * Aplica a atualização pendente (1 clique). Lê/baixa de novo e confere que é exatamente o que foi mostrado;
-   * loja exige a prova da Chrome Web Store (B4); perigo exige confirmDanger (confirmação dupla na UI).
+   * loja exige a prova da Chrome Web Store (B4); perigo exige a confirmação nativa do main (rodada 8).
    */
-  async applyUpdate({ id, confirmDanger }) {
+  async applyUpdate({ id }) {
     const ext = this.find(id);
     const up = this.updates.get(id);
     if (!up) fail('não há atualização pendente para esta extensão');
@@ -677,7 +718,11 @@ export class ExtensionManager {
       }
     }
     const danger = pending.report.danger.length > 0 || (up.diff?.danger ?? []).length > 0;
-    if (danger && confirmDanger !== true) fail('esta atualização pede acessos perigosos: é preciso confirmar duas vezes');
+    if (danger) {
+      const ok = await this.askDanger({ action: 'update', name: ext.name, danger: [...new Set([...(up.diff?.danger ?? []), ...pending.report.danger])] });
+      if (!ok) fail('atualização cancelada: os acessos perigosos não foram confirmados');
+      if (this.updates.get(id) !== up) fail('a atualização mudou enquanto a confirmação estava aberta; revise de novo');
+    }
     const res = await this.commit(pending, ext.blockedHosts);
     if (up.kind === 'folder') this.setFolderNote(id, { kind: 'updated', at: Date.now(), text: ext.sourcePath, reloaded: res.reloaded });
     return res;

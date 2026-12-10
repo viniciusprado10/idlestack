@@ -1,12 +1,14 @@
 // `npm run dist`: gera o instalador Windows (NSIS) em dist/.
 // 1) grava RELEASE = true em src/main/build-flags.js; 2) roda o electron-builder (config em package.json → build:
 //    sem publicação/auto-update, sem telemetria); 3) confere que o app.asar empacotado tem RELEASE = true;
-// 4) volta build-flags.js para o desenvolvimento (RELEASE = false), mesmo se algo falhar.
+// 4) lê os fuses gravados no IdleX.exe empacotado e falha se divergirem do exigido (S19, scripts/fuses.js);
+// 5) volta build-flags.js para o desenvolvimento (RELEASE = false), mesmo se algo falhar.
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
+import { checkFuseWire, checkPackageFuses } from './fuses.js';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const run = (cmd, args) => {
@@ -25,6 +27,13 @@ try {
   const listed = asar.listPackage(packed).map((f) => f.replace(/\\/g, '/'));
   const extra = listed.filter((f) => /^\/(e2e|test|scripts|re|docs|node_modules|build)(\/|$)/.test(f));
   if (extra.length) throw new Error(`arquivos que não deviam ir no pacote: ${extra.slice(0, 5).join(', ')}`);
+  const pkgProblems = checkPackageFuses(JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')));
+  if (pkgProblems.length) throw new Error(pkgProblems.join('; '));
+  const { getCurrentFuseWire, FuseV1Options } = createRequire(import.meta.url)('@electron/fuses');
+  const wire = await getCurrentFuseWire(path.join(root, 'dist', 'win-unpacked', 'IdleX.exe'));
+  const fuseProblems = checkFuseWire(wire, FuseV1Options);
+  if (fuseProblems.length) throw new Error(`fuses do IdleX.exe divergem do exigido: ${fuseProblems.join('; ')}`);
+  console.log('ok: fuses do IdleX.exe conferidos (S19)');
   const setup = fs.readdirSync(path.join(root, 'dist')).filter((f) => /^IdleX-Setup.exe$/.test(f));
   console.log(`\nok: RELEASE = true no app.asar; instalador: ${setup.map((f) => path.join('dist', f)).join(', ')}`);
 } catch (err) {

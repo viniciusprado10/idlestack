@@ -3,12 +3,12 @@ import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { APP_USER_MODEL_ID, legacyUserDataDir } from '../src/main/migrate.js';
+import { APP_USER_MODEL_ID, legacyUserDataDir, looksLikeAppProfile } from '../src/main/migrate.js';
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'idlex-migra-'));
 const seed = (dir) => {
   fs.mkdirSync(path.join(dir, 'Partitions', 'acct-a'), { recursive: true });
-  fs.writeFileSync(path.join(dir, 'config.json'), '{"accounts":[{"id":"a"}]}');
+  fs.writeFileSync(path.join(dir, 'config.json'), '{"version":1,"accounts":[{"id":"a"}]}');
   fs.writeFileSync(path.join(dir, 'Partitions', 'acct-a', 'Cookies'), 'sessao');
 };
 
@@ -99,11 +99,28 @@ describe('pasta de dados: MultiDeck/meu-deck → IdleX', () => {
     const appData = '/x';
     const fake = {
       existsSync: (p) => p === path.join(appData, 'MultiDeck'),
+      readFileSync: () => '{"version":1,"accounts":[]}',
       renameSync: () => {
         throw new Error('EBUSY');
       },
     };
     expect(legacyUserDataDir(appData, path.join(appData, 'IdleX'), fake)).toBe(path.join(appData, 'MultiDeck'));
+  });
+
+  it('rodada 8: pasta antiga sem config.json, ilegível ou com outra forma nunca é adotada', () => {
+    for (const cfg of [null, '{quebrado', '{"accounts":[]}', '{"version":1}', '[]', '{"version":2,"accounts":[]}']) {
+      const a = tmp();
+      const old = path.join(a, 'MultiDeck');
+      fs.mkdirSync(path.join(old, 'Partitions'), { recursive: true });
+      if (cfg !== null) fs.writeFileSync(path.join(old, 'config.json'), cfg);
+      expect(legacyUserDataDir(a, path.join(a, 'IdleX'))).toBeNull();
+      expect(fs.existsSync(old)).toBe(true);
+      expect(fs.existsSync(path.join(a, 'IdleX'))).toBe(false);
+    }
+    const b = tmp();
+    fs.mkdirSync(path.join(b, 'MultiDeck'));
+    fs.writeFileSync(path.join(b, 'MultiDeck', 'config.json'), '{"version":1,"accounts":[]}');
+    expect(looksLikeAppProfile(path.join(b, 'MultiDeck'))).toBe(true);
   });
 
   it('AppUserModelID novo', () => {
