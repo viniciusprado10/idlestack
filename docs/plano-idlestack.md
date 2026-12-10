@@ -40,3 +40,8 @@ Decidido pelo usuário: **IdleStack** (busca rápida não achou uso do nome).
    migradas, item "IdleX" do início com o Windows trocado por "IdleStack") e a atualização 1.0.3 → 1.1.0.
 5. Disponibilidade do nome (Google, github.com/idlestack, idlestack.com.br, INPI) — ainda não conferida.
 6. e2e completo antes da release (nesta rodada rodaram só os de nome/migração/ícone).
+
+## Feito (2026-12-10)
+- Repositório renomeado para viniciusprado10/idlestack; release v1.1.0 pelo build público.
+- Ponte: novo repo viniciusprado10/idlex com a release v1.1.0 (cópia de IdleX-Setup.exe + .sha256, digest conferido) para a 1.0.x achar a atualização (ela não segue redirecionamento), e página que redireciona github.io/idlex → github.io/idlestack.
+- Próximas versões: só no idlestack (a 1.1.0 já aponta para lá).
