@@ -1,5 +1,5 @@
 // M3 (auditoria rodada 5): "é desenvolvimento?" não pode depender só de app.isPackaged, que o Electron deriva do
-// NOME do executável (renomear IdleX.exe para electron.exe o tornaria false). Desenvolvimento exige os três:
+// NOME do executável (renomear IdleStack.exe para electron.exe o tornaria false). Desenvolvimento exige os três:
 // - RELEASE === false (constante gravada pelo empacotamento em build-flags.js, dentro do app.asar);
 // - isPackaged === false;
 // - process.defaultApp === true (o app foi passado na linha de comando, `electron .`; o executável empacotado
@@ -24,7 +24,7 @@ export function buildFlagsSource(release) {
 /**
  * Auditoria rodada 8 (achado 9): o app empacotado só aceita estes argumentos. `--hidden` = início com o Windows
  * (background.js); `--updated` = o instalador NSIS do electron-builder abre o app com ele depois de atualizar
- * ("Executar IdleX" no fim da instalação). Nada mais: switches do Chromium (`--user-data-dir`, `--proxy-server`,
+ * ("Executar IdleStack" no fim da instalação). Nada mais: switches do Chromium (`--user-data-dir`, `--proxy-server`,
  * `--remote-debugging-*`, `--load-extension`, `--disable-web-security`...) também valem com `-x` e, no Windows,
  * com `/x`, por isso QUALQUER outro argumento (inclusive posicional) fecha o app.
  */

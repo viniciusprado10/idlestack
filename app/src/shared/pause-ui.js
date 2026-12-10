@@ -1,11 +1,11 @@
 // "Pausar tudo" na UI: textos e regras puras (testadas em test/pausa.test.js). O estado vem do main em
 // `state.paused`; ver src/main/pause.js.
 
-export const PAUSE_NOTICE = 'IdleX pausado — clique em Retomar';
+export const PAUSE_NOTICE = 'IdleStack pausado — clique em Retomar';
 export const PAUSE_NOTICE_DETAIL = 'Os jogos estão fechados e não usam CPU, memória nem rede. Ao retomar, as contas ligadas voltam como estavam.';
 export const PAUSED_CELL_TEXT = 'Pausada';
 /** Dica dos botões que precisam da conta aberta (otimizar, recarregar, página de extensão). */
-export const PAUSED_ACTION_HINT = 'Indisponível com o IdleX pausado (clique em Retomar)';
+export const PAUSED_ACTION_HINT = 'Indisponível com o IdleStack pausado (clique em Retomar)';
 
 /** Botão da barra: texto, dica, aria-pressed e se fica desabilitado (sem conta ligada para pausar). */
 export function pauseButtonModel(paused, runningCount = 0) {

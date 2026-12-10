@@ -1,6 +1,6 @@
 {
   "manifest_version": 3,
-  "name": "Marca de teste do IdleX",
+  "name": "Marca de teste do IdleStack",
   "short_name": "Marca",
   "version": "1.0.0",
   "description": "Extensão de teste: marca a página do jogo falso e expõe um painel que conversa com ela.",

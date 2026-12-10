@@ -64,7 +64,7 @@ if (
   app.exit(1);
 }
 // Auditoria rodada 8 (achado 9): no app empacotado, nenhum argumento além de --hidden/--updated (build.js). Um
-// atalho adulterado com `--proxy-server`, `--user-data-dir` ou `--load-extension` não abre o IdleX.
+// atalho adulterado com `--proxy-server`, `--user-data-dir` ou `--load-extension` não abre o IdleStack.
 if (!DEV && rejectedPackagedArgs(process.argv).length) {
   app.exit(1);
 }
@@ -73,7 +73,7 @@ if (!DEV && rejectedPackagedArgs(process.argv).length) {
 if (DEV && process.env.MEU_DECK_USER_DATA) {
   app.setPath('userData', process.env.MEU_DECK_USER_DATA);
 }
-// O app já se chamou "meu-deck" e "MultiDeck": na primeira abertura como IdleX, a pasta de dados antiga
+// O app já se chamou "meu-deck", "MultiDeck" e "IdleX": na primeira abertura como IdleStack, a pasta de dados antiga
 // (contas, logins) é renomeada para a nova (só a pasta padrão; a de testes nunca). Se não der (pasta em uso), continua usando a antiga — nada se perde.
 {
   const keep = legacyUserDataDir(app.getPath('appData'), app.getPath('userData'));
@@ -207,7 +207,7 @@ function showAlert(note, sound) {
   n.show();
 }
 
-/** Clique na notificação: abre o IdleX e foca a conta (mesmo caminho do item da bandeja). */
+/** Clique na notificação: abre o IdleStack e foca a conta (mesmo caminho do item da bandeja). */
 function openFromAlert(id) {
   if (!store) return;
   runTrayAction('account', id);
@@ -354,7 +354,7 @@ function createParkWindow({ width, height }) {
     maximizable: false,
     hasShadow: false,
     fullscreenable: false, // I-a (rodada 5): um requestFullscreen da conta não a traz para a tela
-    title: 'IdleX (segundo plano)',
+    title: 'IdleStack (segundo plano)',
     icon: APP_ICON,
     backgroundColor: '#0f1115',
   });
@@ -724,9 +724,9 @@ async function confirmInstall(version) {
   if (win.isMinimized() || !win.isVisible()) showWindow();
   const { response } = await dialog.showMessageBox(win, {
     type: 'question',
-    title: 'Atualizar o IdleX',
-    message: `Fechar o IdleX e instalar a versão ${version}?`,
-    detail: 'As contas fecham normalmente e o IdleX abre de novo sozinho quando a instalação terminar. O arquivo foi conferido (SHA-256 publicado pelo GitHub).',
+    title: 'Atualizar o IdleStack',
+    message: `Fechar o IdleStack e instalar a versão ${version}?`,
+    detail: 'As contas fecham normalmente e o IdleStack abre de novo sozinho quando a instalação terminar. O arquivo foi conferido (SHA-256 publicado pelo GitHub).',
     buttons: ['Fechar e instalar', 'Agora não'],
     defaultId: 0,
     cancelId: 1,
@@ -830,8 +830,8 @@ async function exportBackup() {
   const stamp = new Date().toISOString().slice(0, 10);
   const { canceled, filePath } = await dialog.showSaveDialog(win, {
     title: 'Exportar configurações',
-    defaultPath: path.join(app.getPath('documents'), `IdleX-backup-${stamp}.json`),
-    filters: [{ name: 'Backup do IdleX', extensions: ['json'] }],
+    defaultPath: path.join(app.getPath('documents'), `IdleStack-backup-${stamp}.json`),
+    filters: [{ name: 'Backup do IdleStack', extensions: ['json'] }],
   });
   if (canceled || !filePath) return { saved: false };
   try {
@@ -848,7 +848,7 @@ async function importBackup() {
   const { canceled, filePaths } = await dialog.showOpenDialog(win, {
     title: 'Importar configurações',
     properties: ['openFile'],
-    filters: [{ name: 'Backup do IdleX', extensions: ['json'] }],
+    filters: [{ name: 'Backup do IdleStack', extensions: ['json'] }],
   });
   if (canceled || !filePaths?.length) return { imported: false };
   let raw;
@@ -952,7 +952,7 @@ function createWindow() {
     minWidth: 800,
     minHeight: 500,
     show: false,
-    title: 'IdleX',
+    title: 'IdleStack',
     icon: APP_ICON,
     backgroundColor: '#0f1115',
     autoHideMenuBar: true,
@@ -1040,7 +1040,7 @@ function purgeRemovedPartitions() {
 app.whenReady().then(() => {
   // Sem menu padrão do Electron: tira atalhos como Ctrl+Shift+I (ferramentas de desenvolvedor) e Ctrl+R da UI.
   Menu.setApplicationMenu(null);
-  // S5: os jogos veem um Chrome comum, sem "IdleX/x" nem "Electron/x".
+  // S5: os jogos veem um Chrome comum, sem "IdleStack/x" nem "Electron/x".
   app.userAgentFallback = cleanUserAgent(app.userAgentFallback);
   configureSession(session.defaultSession);
   // rodada 6: as notificações do Windows saem com o nome do app (o instalador usa o mesmo AppUserModelID)
@@ -1102,7 +1102,7 @@ app.whenReady().then(() => {
   extensions.start();
   // atualizações: pastas observadas (fs.watch) + tique a cada 10 min; a loja só 1×/dia, com extensão da loja
   // instalada e fora da pausa (sem extensão da loja = nenhuma rede, S1)
-  // rodada 8: aviso de versão nova do IdleX (no máximo 1×/dia, fora da pausa; desligável no ⚙). Em
+  // rodada 8: aviso de versão nova do IdleStack (no máximo 1×/dia, fora da pausa; desligável no ⚙). Em
   // desenvolvimento/e2e não consulta sozinho (S1: o app de teste não faz rede própria).
   appUpdate = new AppUpdateChecker({
     fetchImpl: sessionFetcher(net, session.fromPartition(UPDATE_PARTITION)),
@@ -1119,7 +1119,7 @@ app.whenReady().then(() => {
   // rodada 9: "Atualizar agora" — pasta temporária própria, caixa nativa e instalador desacoplado ao sair
   appInstaller = new AppInstaller({
     fetchImpl: appUpdate.fetchImpl,
-    dir: path.join(app.getPath('temp'), DEV ? 'IdleX-update-dev' : 'IdleX-update'),
+    dir: path.join(app.getPath('temp'), DEV ? 'IdleStack-update-dev' : 'IdleStack-update'),
     sourcesFor: (v) => updateSources(v, { testServer: UPDATE_TEST_SERVER }),
     confirm: confirmInstall,
     launch: (file) => {

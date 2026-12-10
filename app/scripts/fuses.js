@@ -1,6 +1,6 @@
-// Fuses do Electron (S19, docs/SEGURANCA.md): a configuração obrigatória do IdleX num lugar só.
+// Fuses do Electron (S19, docs/SEGURANCA.md): a configuração obrigatória do IdleStack num lugar só.
 // - check-security confere que package.json → build.electronFuses é exatamente esta;
-// - dist.js lê os fuses gravados no IdleX.exe empacotado (@electron/fuses) e falha se algum divergir.
+// - dist.js lê os fuses gravados no IdleStack.exe empacotado (@electron/fuses) e falha se algum divergir.
 // Módulo puro (sem Electron): testado em test/fuses.test.js.
 
 /** Chave do electron-builder → [nome do fuse no @electron/fuses (FuseV1Options), valor exigido]. */

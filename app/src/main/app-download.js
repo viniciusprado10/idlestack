@@ -1,5 +1,5 @@
 // Atualização com pergunta ao usuário (rodada 9; S34 em docs/SEGURANCA.md).
-// Só começa pelo clique em "Atualizar agora" e só instala depois da caixa nativa "Fechar o IdleX e instalar…".
+// Só começa pelo clique em "Atualizar agora" e só instala depois da caixa nativa "Fechar o IdleStack e instalar…".
 // - A versão vem do AppUpdateChecker (nunca da UI) e passa pelo semver estrito antes de entrar numa URL.
 // - Endereços montados aqui a partir de REPO_URL: o instalador e o .sha256 em
 //   github.com/<dono>/<repo>/releases/download/vX.Y.Z/, e o digest do asset na API da release (app-update.js).
@@ -16,7 +16,7 @@ import { spawn } from 'node:child_process';
 import { REPO_URL } from './links.js';
 import { STRICT_VERSION_RE, readLimited, releaseTagApiUrl, repoParts } from './app-update.js';
 
-export const INSTALLER_NAME = 'IdleX-Setup.exe';
+export const INSTALLER_NAME = 'IdleStack-Setup.exe';
 // --updated: o NSIS repassa ao app ao reabrir; /S: silencioso; --force-run: reabre o app depois do modo silencioso
 export const INSTALLER_ARGS = Object.freeze(['--updated', '/S', '--force-run']);
 // github.com responde 302 para o armazenamento de assets: release-assets.githubusercontent.com (atual, 2025+) ou
@@ -71,7 +71,7 @@ export function isAllowedAssetUrl(url, src) {
   return src.hosts.includes(u.host);
 }
 
-/** Conteúdo do IdleX-Setup.exe.sha256 ("<hash>  dist/IdleX-Setup.exe" do sha256sum) → hash em minúsculas. */
+/** Conteúdo do IdleStack-Setup.exe.sha256 ("<hash>  dist/IdleStack-Setup.exe" do sha256sum) → hash em minúsculas. */
 export function parseShaFile(text) {
   const m = /^([0-9a-fA-F]{64})(?:[ \t]+\*?(\S+))?$/.exec(String(text ?? '').trim());
   if (!m) throw new UpdateError('arquivo .sha256 inválido');
@@ -79,7 +79,7 @@ export function parseShaFile(text) {
   return m[1].toLowerCase();
 }
 
-/** Resposta da API da release → { sha256, size } do IdleX-Setup.exe (digest obrigatório). */
+/** Resposta da API da release → { sha256, size } do IdleStack-Setup.exe (digest obrigatório). */
 export function parseReleaseAsset(json, version) {
   if (!json || typeof json !== 'object' || json.tag_name !== `v${version}` || json.draft === true || json.prerelease === true) {
     throw new UpdateError('release não encontrada');
@@ -183,7 +183,7 @@ export async function downloadInstaller({ fetchImpl, src, file, expected, limits
 }
 
 /**
- * Assinatura de código (Authenticode). TODO(S23): quando o IdleX-Setup.exe for assinado, conferir aqui que a
+ * Assinatura de código (Authenticode). TODO(S23): quando o IdleStack-Setup.exe for assinado, conferir aqui que a
  * assinatura é válida e do certificado esperado (ex.: Get-AuthenticodeSignature / WinVerifyTrust, comparando o
  * thumbprint com uma constante de links.js) e recusar se não for. Hoje o instalador não tem assinatura: devolve
  * { checked: false } e a confiança vem dos dois SHA-256 publicados pelo GitHub Actions (+ attest-build-provenance).

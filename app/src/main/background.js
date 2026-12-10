@@ -49,10 +49,10 @@ export const CLOSE_DIALOG = Object.freeze({
   defaultId: 0,
   cancelId: 2,
   noLink: true,
-  title: 'Fechar o IdleX',
+  title: 'Fechar o IdleStack',
   message: 'As contas ligadas devem continuar rodando?',
   detail:
-    'Na bandeja (perto do relógio) o IdleX segue com os jogos abertos e, enquanto houver conta ligada, o PC não ' +
+    'Na bandeja (perto do relógio) o IdleStack segue com os jogos abertos e, enquanto houver conta ligada, o PC não ' +
     'entra em suspensão sozinho. Clique no ícone para voltar.',
   checkboxLabel: 'Lembrar minha escolha',
   checkboxChecked: false,
@@ -72,8 +72,8 @@ export function trayHiddenNotice(runningAccounts) {
   const n = Number.isInteger(runningAccounts) && runningAccounts > 0 ? runningAccounts : 0;
   const what = n === 0 ? 'sem contas ligadas' : n === 1 ? 'com 1 conta ligada' : `com ${n} contas ligadas`;
   return {
-    title: 'IdleX continua aberto',
-    content: `O IdleX continua na bandeja ${what}. Clique no ícone para voltar ou use Sair no menu dele.`,
+    title: 'IdleStack continua aberto',
+    content: `O IdleStack continua na bandeja ${what}. Clique no ícone para voltar ou use Sair no menu dele.`,
   };
 }
 
@@ -85,7 +85,7 @@ export const LOGIN_CONFIRM = Object.freeze({
   cancelId: 1,
   noLink: true,
   title: 'Iniciar com o Windows',
-  message: 'Abrir o IdleX sempre que você entrar no Windows?',
+  message: 'Abrir o IdleStack sempre que você entrar no Windows?',
   detail: 'Ele abre escondido na bandeja e liga as contas que estavam ligadas. Dá para desligar no ⚙ ou no menu da bandeja.',
 });
 
@@ -95,9 +95,9 @@ export function needsLoginConfirm(current, patch) {
 }
 
 /** Nome do item de início com o Windows (valor em HKCU\...\Run); igual ao AppUserModelID. */
-export const LOGIN_ITEM_NAME = 'IdleX';
-/** Itens de versões anteriores (o app se chamava MultiDeck): removidos ao aplicar a configuração. */
-export const LEGACY_LOGIN_ITEM_NAMES = Object.freeze(['MultiDeck', 'meu-deck']);
+export const LOGIN_ITEM_NAME = 'IdleStack';
+/** Itens de versões anteriores (o app se chamava IdleX, MultiDeck…): removidos ao aplicar a configuração. */
+export const LEGACY_LOGIN_ITEM_NAMES = Object.freeze(['IdleX', 'MultiDeck', 'meu-deck']);
 
 /** Configuração do item de início com o Windows (sempre com --hidden). */
 export function loginItemSettings(enabled) {
@@ -182,8 +182,8 @@ export function runningCount(config) {
 
 export function trayTooltip(running, paused = false) {
   if (paused) return PAUSED_TOOLTIP;
-  if (!running) return 'IdleX: nenhuma conta ligada';
-  return `IdleX: ${running} ${running === 1 ? 'conta ligada' : 'contas ligadas'}`;
+  if (!running) return 'IdleStack: nenhuma conta ligada';
+  return `IdleStack: ${running} ${running === 1 ? 'conta ligada' : 'contas ligadas'}`;
 }
 
 export function accountStatusText(acc, status, paused = false) {
@@ -200,7 +200,7 @@ export function accountStatusText(acc, status, paused = false) {
 export function trayMenuModel(config, status, { paused = false, attention = 0 } = {}) {
   const accounts = config?.accounts ?? [];
   const running = runningCount(config);
-  const items = [{ label: 'Abrir IdleX', action: 'open' }, { type: 'separator' }];
+  const items = [{ label: 'Abrir IdleStack', action: 'open' }, { type: 'separator' }];
   if (!accounts.length) items.push({ label: 'Nenhuma conta', enabled: false });
   for (const acc of accounts.slice(0, TRAY_MAX_ACCOUNTS)) {
     items.push({ label: `${menuText(acc.name)}: ${accountStatusText(acc, status, paused)}`, action: 'account', arg: acc.id });

@@ -675,7 +675,7 @@ export class ExtensionManager {
 
   /** "Verificar agora": loja (mesmo fora da hora) e pastas de origem. */
   async checkUpdates() {
-    if (this.isPaused() && this.storeExtensions().length) fail('IdleX pausado: clique em Retomar para verificar a loja');
+    if (this.isPaused() && this.storeExtensions().length) fail('IdleStack pausado: clique em Retomar para verificar a loja');
     for (const ext of this.getConfig().extensions) if (ext.autoUpdate) await this.checkFolder(ext.id);
     const res = await this.checkStore({ force: true });
     return { ...res, pending: this.updates.size };
@@ -705,7 +705,7 @@ export class ExtensionManager {
         fail('a pasta mudou de novo; revise a nova mudança');
       }
     } else {
-      if (this.isPaused()) fail('IdleX pausado: clique em Retomar');
+      if (this.isPaused()) fail('IdleStack pausado: clique em Retomar');
       pending = await this.downloadStore(id);
       if (pending.version !== up.version) {
         this.updates.delete(id);

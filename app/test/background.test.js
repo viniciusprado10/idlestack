@@ -74,17 +74,22 @@ describe('fechar no X', () => {
 
 describe('iniciar com o Windows', () => {
   it('sempre com --hidden; ligado só com true', () => {
-    expect(loginItemSettings(true)).toEqual({ openAtLogin: true, args: [HIDDEN_ARG], name: 'IdleX' });
-    expect(loginItemSettings(false)).toEqual({ openAtLogin: false, args: ['--hidden'], name: 'IdleX' });
+    expect(loginItemSettings(true)).toEqual({ openAtLogin: true, args: [HIDDEN_ARG], name: 'IdleStack' });
+    expect(loginItemSettings(false)).toEqual({ openAtLogin: false, args: ['--hidden'], name: 'IdleStack' });
     // rodada 8: só itens de nome antigo que apontam para um executável da pasta deste app
-    const exe = 'C:\\Users\\x\\AppData\\Local\\Programs\\idlex\\IdleX.exe';
+    const exe = 'C:\\Users\\x\\AppData\\Local\\Programs\\idlex\\IdleStack.exe';
     const items = [
       { name: 'MultiDeck', path: 'C:\\Users\\x\\AppData\\Local\\Programs\\idlex\\MultiDeck.exe' },
       { name: 'meu-deck', path: 'C:\\Outro\\meu-deck.exe' }, // outra pasta: fica
       { name: 'MultiDeck', path: 'C:\\Users\\x\\AppData\\Local\\Programs\\idlex\\malware.exe' }, // outro exe: fica
       { name: 'OutroApp', path: exe }, // outro nome: fica
+      { name: 'IdleX', path: 'C:\\Users\\x\\AppData\\Local\\Programs\\idlex\\IdleX.exe' }, // 1.1.0: nome antigo, exe deste app
+      { name: 'IdleX', path: 'C:\\Outro\\IdleX.exe' }, // outra pasta: fica
     ];
-    expect(legacyLoginItemRemovals(items, exe)).toEqual([{ openAtLogin: false, name: 'MultiDeck', path: items[0].path }]);
+    expect(legacyLoginItemRemovals(items, exe)).toEqual([
+      { openAtLogin: false, name: 'MultiDeck', path: items[0].path },
+      { openAtLogin: false, name: 'IdleX', path: items[4].path },
+    ]);
     expect(legacyLoginItemRemovals(undefined, exe)).toEqual([]);
     expect(legacyLoginItemRemovals(items, '')).toEqual([]);
     expect(legacyLoginItemPaths(exe)).toContain('C:\\Users\\x\\AppData\\Local\\Programs\\idlex\\electron.exe');
@@ -92,7 +97,7 @@ describe('iniciar com o Windows', () => {
   });
   it('isHiddenLaunch', () => {
     expect(isHiddenLaunch(['electron.exe', '.', '--hidden'])).toBe(true);
-    expect(isHiddenLaunch(['IdleX.exe'])).toBe(false);
+    expect(isHiddenLaunch(['IdleStack.exe'])).toBe(false);
     expect(isHiddenLaunch(null)).toBe(false);
   });
 });
@@ -114,16 +119,16 @@ describe('janela de estacionamento fora da tela', () => {
 
 describe('bandeja', () => {
   it('tooltip: N contas ligadas', () => {
-    expect(trayTooltip(0)).toBe('IdleX: nenhuma conta ligada');
-    expect(trayTooltip(1)).toBe('IdleX: 1 conta ligada');
-    expect(trayTooltip(3)).toBe('IdleX: 3 contas ligadas');
+    expect(trayTooltip(0)).toBe('IdleStack: nenhuma conta ligada');
+    expect(trayTooltip(1)).toBe('IdleStack: 1 conta ligada');
+    expect(trayTooltip(3)).toBe('IdleStack: 3 contas ligadas');
   });
 
   it('menu: abrir, contas com status, ligar/desligar todas, som, iniciar com o Windows, sair', () => {
     const config = { audioMode: 'all', startWithWindows: true, accounts: [acc(A), acc(B, { running: false })] };
     const { tooltip, items } = trayMenuModel(config, { [A]: { status: 'ok' } });
-    expect(tooltip).toBe('IdleX: 1 conta ligada');
-    expect(items[0]).toEqual({ label: 'Abrir IdleX', action: 'open' });
+    expect(tooltip).toBe('IdleStack: 1 conta ligada');
+    expect(items[0]).toEqual({ label: 'Abrir IdleStack', action: 'open' });
     const accounts = items.filter((i) => i.action === 'account');
     expect(accounts.map((i) => i.label)).toEqual(['Principal: online', 'Alt && Cia: desligada']); // & escapado
     expect(accounts.map((i) => i.arg)).toEqual([A, B]);
@@ -227,7 +232,7 @@ describe('auditoria rodada 5', () => {
     expect(trayHiddenNotice(1).content).toMatch(/com 1 conta ligada/);
     expect(trayHiddenNotice(3).content).toMatch(/com 3 contas ligadas/);
     expect(trayHiddenNotice(-1).content).toMatch(/sem contas ligadas/);
-    expect(trayHiddenNotice(2).title).toBe('IdleX continua aberto');
+    expect(trayHiddenNotice(2).title).toBe('IdleStack continua aberto');
   });
 
   it('B4: só ligar (false → true) pede confirmação; diálogo com Cancelar padrão', () => {

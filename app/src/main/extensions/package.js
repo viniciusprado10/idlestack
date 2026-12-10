@@ -41,7 +41,7 @@ export function treeHash(files) {
 
 /** Código da camada de compatibilidade: só preenche o que o Electron não tem; nunca substitui o que existe. */
 export function compatShimSource() {
-  return `// IdleX: camada de compatibilidade para service workers de extensão (gerada na instalação).
+  return `// IdleStack: camada de compatibilidade para service workers de extensão (gerada na instalação).
 // Preenche só APIs que o Electron não oferece, com respostas vazias e seguras. Não faz rede nem abre janelas.
 (() => {
   const c = globalThis.chrome;
@@ -77,8 +77,8 @@ function compatWorkerSource(original, type) {
   const target = JSON.stringify(`/${original}`);
   const shim = JSON.stringify(`/${COMPAT_SHIM}`);
   return type === 'module'
-    ? `// IdleX: carrega a compatibilidade e depois o service worker original, sem alterá-lo.\nimport ${shim};\nimport ${target};\n`
-    : `// IdleX: carrega a compatibilidade e depois o service worker original, sem alterá-lo.\nimportScripts(${shim}, ${target});\n`;
+    ? `// IdleStack: carrega a compatibilidade e depois o service worker original, sem alterá-lo.\nimport ${shim};\nimport ${target};\n`
+    : `// IdleStack: carrega a compatibilidade e depois o service worker original, sem alterá-lo.\nimportScripts(${shim}, ${target});\n`;
 }
 
 function parseManifest(files) {
@@ -127,7 +127,7 @@ export function buildPending({ files, publicKey, source, storeSigned }) {
     throw err;
   }
   const id = idFromPublicKey(publicKey);
-  if (files.has(COMPAT_WORKER) || files.has(COMPAT_SHIM)) throw new PackageError('o pacote usa nomes de arquivo reservados do IdleX');
+  if (files.has(COMPAT_WORKER) || files.has(COMPAT_SHIM)) throw new PackageError('o pacote usa nomes de arquivo reservados do IdleStack');
   if (report.serviceWorker && !files.has(report.serviceWorker)) throw new PackageError(`service worker ausente: ${report.serviceWorker}`);
 
   const out = protectManifest({ ...manifest, key: publicKey.toString('base64') });

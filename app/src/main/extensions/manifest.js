@@ -214,7 +214,7 @@ export function analyzeManifest(manifest, { files = [], readText = () => null } 
   }
   // o Electron não deixa barrar chrome.scripting nos hosts protegidos (S33): scripting + amplo/Google = perigo
   if ((broad.length || google.length) && [...permissions, ...optionalPermissions].some((p) => p.trim() === 'scripting')) {
-    danger.push('permissão "scripting" com acesso amplo ou ao Google: pode injetar código até numa página de login do Google aberta na conta (o IdleX não consegue impedir isso)');
+    danger.push('permissão "scripting" com acesso amplo ou ao Google: pode injetar código até numa página de login do Google aberta na conta (o IdleStack não consegue impedir isso)');
   }
 
   const warnings = [];
@@ -230,11 +230,11 @@ export function analyzeManifest(manifest, { files = [], readText = () => null } 
   if ([...hosts, ...optionalHosts].some(patternCoversProtected)) {
     warnings.push(PROTECTION_NOTE);
     if ([...permissions, ...optionalPermissions].includes('scripting')) {
-      warnings.push('Limite: com "scripting", o Electron não deixa o IdleX barrar injeção de código por chrome.scripting numa aba que esteja numa página de login do Google.');
+      warnings.push('Limite: com "scripting", o Electron não deixa o IdleStack barrar injeção de código por chrome.scripting numa aba que esteja numa página de login do Google.');
     }
   }
   const unsupported = permissions.filter((p) => UNSUPPORTED_PERMISSIONS.includes(p));
-  if (unsupported.length) warnings.push(`APIs que o IdleX (Electron) não tem: ${unsupported.join(', ')}. Partes da extensão podem não funcionar.`);
+  if (unsupported.length) warnings.push(`APIs que o IdleStack (Electron) não tem: ${unsupported.join(', ')}. Partes da extensão podem não funcionar.`);
 
   const bg = manifest.background && typeof manifest.background === 'object' ? manifest.background : {};
   const serviceWorker = safeRelPath(bg.service_worker);

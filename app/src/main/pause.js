@@ -1,11 +1,11 @@
 // "Pausar tudo": desliga de verdade as páginas de todas as contas ligadas sem mexer no `running` delas no config,
-// para o usuário jogar outra coisa sem fechar o IdleX. Só lógica pura (sem import do Electron): testada em
+// para o usuário jogar outra coisa sem fechar o IdleStack. Só lógica pura (sem import do Electron): testada em
 // test/pausa.test.js. O main.js liga isto ao AccountManager, ao monitor de recursos e aos timers de início.
 // A pausa vive só na memória: ao abrir o app de novo, tudo volta ao normal.
 
-export const PAUSED_TOOLTIP = 'IdleX: pausado';
+export const PAUSED_TOOLTIP = 'IdleStack: pausado';
 /** Erro devolvido pelo IPC às ações que precisam da conta viva (otimizar, recarregar, abrir extensão). */
-export const PAUSED_ERROR = 'IdleX pausado: clique em Retomar';
+export const PAUSED_ERROR = 'IdleStack pausado: clique em Retomar';
 export const TRAY_PAUSE_LABEL = 'Pausar tudo';
 export const TRAY_RESUME_LABEL = 'Retomar';
 

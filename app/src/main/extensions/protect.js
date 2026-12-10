@@ -19,7 +19,7 @@ export const PROTECTED_HOSTS = Object.freeze([
 
 const PROTECTED = new Set(PROTECTED_HOSTS);
 
-export const PROTECTION_NOTE = 'Não terá acesso às páginas de login do Google (proteção do IdleX).';
+export const PROTECTION_NOTE = 'Não terá acesso às páginas de login do Google (proteção do IdleStack).';
 
 export function isProtectedHost(host) {
   return PROTECTED.has(String(host ?? '').toLowerCase().replace(/\.$/, ''));

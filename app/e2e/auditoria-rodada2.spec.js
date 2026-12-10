@@ -53,9 +53,9 @@ test('M1/S5: o jogo vê um Chrome comum (sem meu-deck nem Electron)', async () =
   await expect.poll(() => okCount(win), { timeout: 20_000 }).toBe(1);
   const ua = await inGame(app, 'navigator.userAgent');
   expect(ua).toMatch(/Chrome\//);
-  expect(ua).not.toMatch(/Electron|meu-deck|multi[- ]?deck|multi[- ]?idle|idlex/i);
+  expect(ua).not.toMatch(/Electron|meu-deck|multi[- ]?deck|multi[- ]?idle|idlex|idle-?stack/i);
   expect(seenUA.length).toBeGreaterThan(0);
-  for (const h of seenUA) expect(h).not.toMatch(/Electron|meu-deck|multi[- ]?deck|multi[- ]?idle|idlex/i);
+  for (const h of seenUA) expect(h).not.toMatch(/Electron|meu-deck|multi[- ]?deck|multi[- ]?idle|idlex|idle-?stack/i);
   await app.close();
 });
 

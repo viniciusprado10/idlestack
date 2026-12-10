@@ -1,4 +1,4 @@
-# IdleX
+# IdleStack
 
 Navegador multi-conta para **jogos idle de navegador**, para Windows. Cada conta roda isolada (cookies, login e
 dados próprios), todas lado a lado numa grade ou uma de cada vez, e o app continua rodando minimizado ou na bandeja.
@@ -8,7 +8,7 @@ Código aberto, sem telemetria: além do tráfego dos próprios jogos, só consu
 **Baixar:** [viniciusprado10.github.io/idlex](https://viniciusprado10.github.io/idlex) · **Feedback e bugs:** [Issues](https://github.com/viniciusprado10/idlex/issues/new/choose)
 
 <!-- Coloque aqui uma captura de tela do app, por exemplo:
-![IdleX com quatro contas na grade](docs/img/sua-captura.png)
+![IdleStack com quatro contas na grade](docs/img/sua-captura.png)
 -->
 
 ## Principais funcionalidades
@@ -33,15 +33,15 @@ Código aberto, sem telemetria: além do tráfego dos próprios jogos, só consu
 
 ## Como instalar
 
-1. Baixe o `IdleX-Setup.exe` na aba **Releases** deste repositório.
+1. Baixe o `IdleStack-Setup.exe` na aba **Releases** deste repositório.
 2. Execute. O instalador não é assinado digitalmente, então o Windows SmartScreen pode mostrar
    "O Windows protegeu o computador". Clique em **Mais informações → Executar assim mesmo**.
 3. Escolha a pasta (instala só para o seu usuário, sem pedir administrador). O instalador cria atalhos no menu
    Iniciar e na Área de Trabalho.
 
-Os dados ficam em `%APPDATA%\IdleX`. Desinstalar o app não apaga essa pasta (suas contas continuam lá se você
-reinstalar). Quem usava as versões de desenvolvimento com o nome antigo (MultiDeck) tem a pasta migrada sozinha na
-primeira abertura.
+Os dados ficam em `%APPDATA%\IdleStack`. Desinstalar o app não apaga essa pasta (suas contas continuam lá se você
+reinstalar). Quem usava o nome antigo **IdleX** (até a 1.0.3) ou as versões de desenvolvimento (MultiDeck) tem a pasta migrada
+sozinha na primeira abertura (só uma pasta com o `config.json` do app).
 
 ## Como rodar a partir do código
 
@@ -92,7 +92,7 @@ para você revisar; nada é atualizado sozinho.
 
 Extensão própria, incluída neste repositório, para o Evolution Idle World: painel na página com seus Digimons,
 sugestão de caçadas/áreas por nível, atributo e elemento, e ações **só com o seu clique** (ex.: "Ir e farmar"
-usando o Auto-Farm do próprio jogo). Funciona no IdleX e no Chrome. Instale pela opção **Pasta…** apontando
+usando o Auto-Farm do próprio jogo). Funciona no IdleStack e no Chrome. Instale pela opção **Pasta…** apontando
 para `extensoes/evo-assistente`. Detalhes, limites e o aviso sobre os termos do jogo em
 [extensoes/evo-assistente/README.md](extensoes/evo-assistente/README.md).
 
@@ -100,7 +100,7 @@ para `extensoes/evo-assistente`. Detalhes, limites e o aviso sobre os termos do 
 
 - **Grátis para sempre**: sem versão paga, sem recursos travados, sem assinatura.
 - **Sem anúncios** e sem patrocínio dentro do app.
-- **Não lê nem envia seus dados**: o IdleX não tem servidor, não tem conta, não tem analytics nem telemetria.
+- **Não lê nem envia seus dados**: o IdleStack não tem servidor, não tem conta, não tem analytics nem telemetria.
   Seus logins (inclusive do Google), cookies e senhas ficam só no seu computador. Nem o autor tem como vê-los.
 - **Não precisa confiar na minha palavra**: o código é aberto. Copie o link deste repositório numa IA (ChatGPT,
   Claude, Gemini…) e peça, por exemplo: *"Audite este repositório: o app envia algum dado do usuário (cookies,
@@ -112,21 +112,21 @@ para `extensoes/evo-assistente`. Detalhes, limites e o aviso sobre os termos do 
 ## Segurança e privacidade
 
 - **Sem telemetria**, sem analytics, sem anúncios, sem ID de máquina. O app não tem servidor.
-- **O que sai daqui** além dos sites que você abre nas contas (tudo desligável no ⚙, nada com o IdleX pausado):
-  - **Versão nova do IdleX** (ligado por padrão): 1× por dia, um `GET` sem cookies para
-    `api.github.com/repos/viniciusprado10/idlex/releases/latest`. Avisa "IdleX X disponível" com **Atualizar
+- **O que sai daqui** além dos sites que você abre nas contas (tudo desligável no ⚙, nada com o IdleStack pausado):
+  - **Versão nova do IdleStack** (ligado por padrão): 1× por dia, um `GET` sem cookies para
+    `api.github.com/repos/viniciusprado10/idlex/releases/latest`. Avisa "IdleStack X disponível" com **Atualizar
     agora**, **Depois** e **Ver novidades** (página de releases no seu navegador). Nada é baixado nem instalado
-    sozinho: só com o clique em "Atualizar agora" o IdleX baixa do GitHub (sem cookies; só `github.com` e os
-    servidores de arquivos do GitHub, `*.githubusercontent.com` de assets) o `IdleX-Setup.exe` e o `.sha256`,
+    sozinho: só com o clique em "Atualizar agora" o IdleStack baixa do GitHub (sem cookies; só `github.com` e os
+    servidores de arquivos do GitHub, `*.githubusercontent.com` de assets) o `IdleStack-Setup.exe` e o `.sha256`,
     consulta o SHA-256 do arquivo na API da release, e só segue se os dois baterem com o arquivo baixado. Aí uma
-    caixa do Windows pergunta "Fechar o IdleX e instalar a versão X?"; sim → o IdleX fecha as contas normalmente,
+    caixa do Windows pergunta "Fechar o IdleStack e instalar a versão X?"; sim → o IdleStack fecha as contas normalmente,
     instala em silêncio e abre de novo; não → o arquivo é apagado.
   - **Avisos no celular** (desligado por padrão): se você ligar, quando uma conta cai/trava/volta sai um aviso curto
     para o servidor ntfy escolhido (padrão `ntfy.sh`) com **só o nome da conta e o evento** (ver abaixo).
   - **Extensões da loja**: baixar uma extensão quando você pede e, se ligado e houver extensão da loja instalada,
     consultar 1× por dia se há versão nova — essa consulta leva para `clients2.google.com` (Google) os **IDs e as
     versões** das suas extensões da loja.
-  - **Login com Google**: só nas páginas `accounts.google.com` o cabeçalho HTTP `User-Agent` ganha `IdleX/1.0` (o
+  - **Login com Google**: só nas páginas `accounts.google.com` o cabeçalho HTTP `User-Agent` ganha `IdleStack/1.0` (o
     Google recusa navegador embutido que se diz Chrome comum). Só esse cabeçalho muda; os jogos veem o UA limpo.
 - Logins, cookies e senhas ficam só no seu computador, cada conta numa partição isolada. Desde a 1.0.1 os cookies
   são gravados **cifrados** pelo Chromium (chave protegida pelo Windows/DPAPI, fuse `EnableCookieEncryption`); os
@@ -144,45 +144,45 @@ para `extensoes/evo-assistente`. Detalhes, limites e o aviso sobre os termos do 
 
 ## Avisos no celular (ntfy)
 
-O IdleX pode mandar para o celular os mesmos avisos do Windows (conta caiu, travou, ficou sem conexão, parou de
+O IdleStack pode mandar para o celular os mesmos avisos do Windows (conta caiu, travou, ficou sem conexão, parou de
 tentar, voltou), pelo app gratuito e de código aberto [ntfy](https://ntfy.sh). Em ⚙ Configurações →
 **📱 Avisos no celular (ntfy)**:
 
 1. Instale o app **ntfy** no celular (Android: Google Play ou F-Droid; iPhone: App Store).
 2. No app, toque em **+** (Assinar tópico).
-3. No IdleX, clique em **Gerar tópico secreto** e em **Copiar tópico**; cole no app ntfy e assine.
+3. No IdleStack, clique em **Gerar tópico secreto** e em **Copiar tópico**; cole no app ntfy e assine.
 4. Clique em **Enviar teste**: o aviso deve chegar no celular. Marque a caixa de ligar e clique em **Salvar**.
 
 - **Quem souber o tópico pode ler os avisos**: mantenha-o secreto (o gerado tem 20 caracteres aleatórios). O tópico
   não vai para o backup.
 - O aviso leva **só o nome da conta e o evento** — nunca endereço, cookie ou IP. Para nem o nome sair, marque
   "Não mostrar o nome da conta" (vira "Conta 3").
-- No máximo 1 aviso por conta e evento a cada 5 minutos e 30 por hora; nada com o IdleX pausado. Dá para usar um
+- No máximo 1 aviso por conta e evento a cada 5 minutos e 30 por hora; nada com o IdleStack pausado. Dá para usar um
   servidor ntfy próprio (só `https://`).
 
-## O que o IdleX NÃO protege
+## O que o IdleStack NÃO protege
 
-- **Malware no seu computador** (no mesmo usuário do Windows): ele lê a pasta de dados do IdleX como leria a de
+- **Malware no seu computador** (no mesmo usuário do Windows): ele lê a pasta de dados do IdleStack como leria a de
   qualquer navegador. A cifragem dos cookies não segura um programa que roda como você.
-- **Extensões que você liga numa conta** agem com o login daquela conta nos sites que alcançam. O IdleX mostra o
+- **Extensões que você liga numa conta** agem com o login daquela conta nos sites que alcançam. O IdleStack mostra o
   relatório, pede confirmação dupla (e uma caixa do próprio Windows) para acesso perigoso, impede o acesso às
   páginas de login do Google e deixa bloquear conexões — mas "bloquear hosts" só reduz o que a extensão envia
   (telemetria, servidores conhecidos); não é contenção: uma extensão mal-intencionada com acesso à página pode
   enviar dados por outros caminhos. Só ligue extensões em que confia.
-- **Sites falsos**: o IdleX não tem lista de sites maliciosos. Antes de digitar uma senha, confira o endereço na
+- **Sites falsos**: o IdleStack não tem lista de sites maliciosos. Antes de digitar uma senha, confira o endereço na
   barra da célula (🔒 e o host certo) ou no título do popup.
-- **Electron desatualizado**: as correções de segurança do Chromium chegam com versões novas do IdleX. Quando
-  aparecer "IdleX X disponível", clique em "Atualizar agora".
+- **Electron desatualizado**: as correções de segurança do Chromium chegam com versões novas do IdleStack. Quando
+  aparecer "IdleStack X disponível", clique em "Atualizar agora".
 
 ## Aviso
 
 Automatizar ações em jogos pode violar os termos de uso deles e levar à suspensão da conta. O uso de extensões e
-automação é **por sua conta e risco**. O IdleX não é afiliado, associado nem endossado por nenhum jogo ou
+automação é **por sua conta e risco**. O IdleStack não é afiliado, associado nem endossado por nenhum jogo ou
 empresa de jogos; os nomes de jogos citados pertencem aos seus donos.
 
 ## Apoie o projeto (doação via Pix)
 
-Se o IdleX te ajuda, você pode apoiar o desenvolvimento com um Pix de qualquer valor:
+Se o IdleStack te ajuda, você pode apoiar o desenvolvimento com um Pix de qualquer valor:
 
 <img src="docs/img/pix-qr.png" alt="QR code do Pix" width="200" />
 
@@ -196,19 +196,19 @@ gratuito.
 
 ## Licença
 
-[MIT](LICENSE) © IdleX contributors.
+[MIT](LICENSE) © IdleStack contributors.
 
 ---
 
 ## English (short)
 
-**IdleX** is a free, open-source multi-account browser for idle browser games on Windows (Electron). Each
+**IdleStack** is a free, open-source multi-account browser for idle browser games on Windows (Electron). Each
 account runs in its own isolated Chromium partition; you get per-account RAM/CPU, light/full memory optimization
 (automatic above a RAM limit), tray/minimized operation, "pause all" (Ctrl+Shift+P), Windows alerts, a backup without
 credentials, per-account Chrome (MV3) extensions from the Web Store or a local folder, and Google sign-in.
 No telemetry: nothing leaves your computer except the games' own traffic.
 
-- **Install**: download `IdleX-Setup.exe` from **Releases**. The installer is not code-signed, so
+- **Install**: download `IdleStack-Setup.exe` from **Releases**. The installer is not code-signed, so
   SmartScreen may warn you: click **More info → Run anyway**.
 - **Run from source**: `cd app && npm install && npm start` (Node.js required).
 - **Disclaimer**: automating games may break their terms of service; use at your own risk. Not affiliated with any

@@ -460,7 +460,7 @@ function updateCell(cell, acc) {
   const dlEl = cell.querySelector('.dl-note');
   setHidden(dlEl, !dl);
   setText(dlEl, dl ? '⬇ download bloqueado' : '');
-  setAttr(dlEl, 'title', dl ? `O IdleX não baixa arquivos das contas${dl.name ? ` (${dl.name})` : ''}.` : null);
+  setAttr(dlEl, 'title', dl ? `O IdleStack não baixa arquivos das contas${dl.name ? ` (${dl.name})` : ''}.` : null);
   const reload = cell.querySelector('.reload');
   reload.disabled = isPaused();
   setAttr(reload, 'title', isPaused() ? PAUSED_ACTION_HINT : 'Recarregar');
@@ -634,14 +634,14 @@ function renderToolbar() {
   if (running.length) parts.push(isPaused() ? 'pausado' : `${ok}/${running.length} online`);
   if (groupName) parts.push(`grade: ${groupName}`);
   $('#summary').textContent = parts.join(' · ');
-  // rodada 8: versão nova do IdleX (o main só manda o número; o botão abre a página fixa das releases)
+  // rodada 8: versão nova do IdleStack (o main só manda o número; o botão abre a página fixa das releases)
   paintUpdate();
   paintOptimizeAll();
   paintPause(running.length);
 }
 
 // ---- versão nova (rodada 8) e "Atualizar agora" (rodada 9): o main manda só o número e o progresso
-let updateDismissed = null; // "Depois": esconde esta versão até o IdleX abrir de novo
+let updateDismissed = null; // "Depois": esconde esta versão até o IdleStack abrir de novo
 
 /** Texto/estado do aviso a partir de state.appUpdate ({ available, install: { phase, received, total, error } }). */
 function updateView(info, dismissed) {
@@ -651,12 +651,12 @@ function updateView(info, dismissed) {
   if (!newer || (dismissed === newer && !busy && inst.phase !== 'error')) return { hidden: true };
   const pct = inst.total > 0 ? Math.min(100, Math.floor((inst.received / inst.total) * 100)) : 0;
   const text = {
-    downloading: `Baixando IdleX ${newer}… ${pct}%`,
-    verifying: `Conferindo IdleX ${newer}…`,
-    confirm: `IdleX ${newer} pronto: confirme na caixa do Windows`,
-    launching: `Instalando IdleX ${newer}…`,
+    downloading: `Baixando IdleStack ${newer}… ${pct}%`,
+    verifying: `Conferindo IdleStack ${newer}…`,
+    confirm: `IdleStack ${newer} pronto: confirme na caixa do Windows`,
+    launching: `Instalando IdleStack ${newer}…`,
     error: `Atualização falhou: ${inst.error ?? 'erro'}`,
-  }[inst.phase] ?? `IdleX ${newer} disponível`;
+  }[inst.phase] ?? `IdleStack ${newer} disponível`;
   return { hidden: false, text, busy, progress: inst.phase === 'downloading' ? pct : null };
 }
 
@@ -1355,9 +1355,9 @@ function showReview({ token, report }) {
   $('#ext-review-perms').replaceChildren(...tags(lines.permissions));
   $('#ext-review-hosts').replaceChildren(...tags(lines.hosts));
   const warns = [...lines.warnings];
-  if (report.compat) warns.push('Modo de compatibilidade: o IdleX acrescenta respostas vazias para chrome.windows/chrome.action quando faltarem, sem alterar os arquivos do autor.');
+  if (report.compat) warns.push('Modo de compatibilidade: o IdleStack acrescenta respostas vazias para chrome.windows/chrome.action quando faltarem, sem alterar os arquivos do autor.');
   if (report.page) warns.push(`Página da extensão: ${report.page} (abre num botão na célula da conta).`);
-  else if (report.hasAction) warns.push('O botão da extensão não tem página que o IdleX saiba abrir; escolha uma depois de instalar, se houver.');
+  else if (report.hasAction) warns.push('O botão da extensão não tem página que o IdleStack saiba abrir; escolha uma depois de instalar, se houver.');
   $('#ext-review-warnings').replaceChildren(...tags(warns));
   const danger = $('#ext-review-danger');
   danger.hidden = lines.danger.length === 0;
@@ -1415,7 +1415,7 @@ function extCard(ext, info) {
     el('span', { class: 'badge' }, `v${ext.version}`),
     el('span', { class: 'badge' }, sourceLabel(i.source)),
     i.mainWorld ? el('span', { class: 'badge warn', title: 'Roda junto com o código do jogo' }, 'world MAIN') : null,
-    i.compat ? el('span', { class: 'badge', title: 'O IdleX preenche APIs que o Electron não tem (chrome.windows/chrome.action) sem alterar os arquivos do autor' }, 'modo de compatibilidade') : null,
+    i.compat ? el('span', { class: 'badge', title: 'O IdleStack preenche APIs que o Electron não tem (chrome.windows/chrome.action) sem alterar os arquivos do autor' }, 'modo de compatibilidade') : null,
     (i.danger ?? []).length ? el('span', { class: 'badge bad' }, 'acesso perigoso') : null,
   ];
   const accountsBox = el('div', { class: 'ext-accounts', role: 'group', 'aria-label': `Contas onde ${ext.name} está ligada` },

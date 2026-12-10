@@ -1,4 +1,4 @@
-# Arquitetura do IdleX
+# Arquitetura do IdleStack
 
 Projeto original, escrito do zero. Nenhum código, texto ou arte de terceiros.
 
@@ -65,8 +65,8 @@ Não foi preciso gerador de quadros: na janela de estacionamento o Chromium segu
   Também não abrem popups estacionadas (ver S14/M2).
 
 **Bandeja** (`Tray`, ícone próprio `src/assets/tray.png`/`tray@2x.png` desenhado por `src/main/icon.js` —
-`npm run icons` regera): tooltip "IdleX: N contas ligadas"; menu (modelo puro `trayMenuModel`):
-Abrir IdleX, cada conta com status (clique abre e foca a conta), Ligar todas (escalonado 1,5 s), Desligar todas,
+`npm run icons` regera): tooltip "IdleStack: N contas ligadas"; menu (modelo puro `trayMenuModel`):
+Abrir IdleStack, cada conta com status (clique abre e foca a conta), Ligar todas (escalonado 1,5 s), Desligar todas,
 Som (conta em foco/todas/nenhuma), Iniciar com o Windows, "Sair (as contas voltam ao abrir de novo)". Clique no ícone
 mostra/esconde a janela. As ações da bandeja passam por `validate('settings:update', …)` como o IPC (I-c).
 
@@ -166,8 +166,8 @@ Testes: `test/rodada6.test.js` (lógica pura) e `e2e/rodada6.spec.js` (modo quie
   atenção"; queda que volta nesse meio-tempo não avisa); no máximo 1 aviso por conta a cada 5 min (o que chega antes
   sai depois, se ainda valer). Pausa: nada observado, fila descartada. Aviso = `Notification` do Electron (local,
   `silent` salvo `alerts.sound`), clique = mesmo caminho do item da bandeja (mostra a janela e foca a conta).
-  `app.setAppUserModelId('IdleX')` no Windows (o instalador usa o mesmo appId). Bandeja: `trayMenuModel(..., { attention })` devolve `alert` e o
-  tooltip "IdleX: N precisam de atenção"; o ícone troca para a variante com ponto vermelho (`drawAlertLogo` em
+  `app.setAppUserModelId('IdleStack')` no Windows (o instalador usa o mesmo appId). Bandeja: `trayMenuModel(..., { attention })` devolve `alert` e o
+  tooltip "IdleStack: N precisam de atenção"; o ícone troca para a variante com ponto vermelho (`drawAlertLogo` em
   `icon.js`, gerada em memória). O ícone segue o estado mesmo com os alertas desligados (só as notificações param).
   Config `alerts: { enabled: true, sound: false }`, editável em ⚙ Configurações (`settings:update` com `alerts`
   completo). Correção junto: a página de erro do Chromium disparava `did-finish-load` e a conta sem conexão voltava a
@@ -192,7 +192,7 @@ Testes: `test/rodada6.test.js` (lógica pura) e `e2e/rodada6.spec.js` (modo quie
 
 ## Dados
 
-`userData` = `%APPDATA%\IdleX` (pastas antigas `MultiDeck`/`meu-deck` são renomeadas na 1ª abertura, ver `src/main/migrate.js`). `config.json` (contas, grupos, layout, janela, alertas), `Partitions/acct-<uuid>/`.
+`userData` = `%APPDATA%\IdleStack` (pastas antigas `MultiDeck`/`meu-deck` são renomeadas na 1ª abertura, ver `src/main/migrate.js`). `config.json` (contas, grupos, layout, janela, alertas), `Partitions/acct-<uuid>/`.
 Conta: `{ id, name, url, groupId, running, muted, zoom, color }`.
 
 ## Stack
@@ -200,7 +200,7 @@ Conta: `{ id, name, url, groupId, running, muted, zoom, color }`.
 - Electron (versão estável atual), Node 26. JavaScript ESM no main/renderer; preload em CommonJS (exigência do sandbox).
 - Testes: Vitest (unidade, sem Electron), Playwright `_electron` (ponta a ponta, com páginas falsas em 127.0.0.1).
 - Build/instalador (fase 2): electron-builder com fuses configurados; a lista exigida está em `scripts/fuses.js`
-  (check-security confere o package.json; `dist.js` lê os fuses do `IdleX.exe` empacotado e falha se divergirem).
+  (check-security confere o package.json; `dist.js` lê os fuses do `IdleStack.exe` empacotado e falha se divergirem).
 - Rodada 8: `src/main/app-update.js` (aviso de versão nova, S34), `src/shared/origin.js` (endereço na célula e no
   título dos popups), `rejectedPackagedArgs` em `build.js` (linha de comando do app empacotado), `denyByDefault` em
   `security.js` (todo webContents nasce sem janelas/navegação para fora) e confirmação nativa de acesso perigoso em
@@ -498,7 +498,7 @@ hosts, mainWorld, danger, warnings, page, pages, compat, source, storeSigned, of
 | 2026-12-09 | Automática: os 30 s até a `full` contam da 1ª `light` da sequência; manual conta nos intervalos; mudar o limite zera tudo | Evita nota "piscando" e otimizações em cascata |
 | 2026-12-09 | Durante a pausa de 30 min (limite baixo demais) a `light` continua; só a `full` fica bloqueada | `light` não interrompe o jogo |
 | 2026-12-09 | Contas só ligam depois do `did-finish-load` da UI (máx. 5 s de espera) | Evita a UI nascer depois das views (instabilidade vista nos e2e) |
-| 2026-12-09 | Só em `accounts.google.com` o UA ganha o token `IdleX/1.0` (antes `meu-deck/1.0`) (filtro de URL no `onBeforeSendHeaders`) | Google bloqueava o login ("navegador não seguro"); confirmado pelo usuário que resolve. Jogos seguem vendo o UA limpo (S5) |
+| 2026-12-09 | Só em `accounts.google.com` o UA ganha o token `IdleStack/1.0` (antes `meu-deck/1.0`) (filtro de URL no `onBeforeSendHeaders`) | Google bloqueava o login ("navegador não seguro"); confirmado pelo usuário que resolve. Jogos seguem vendo o UA limpo (S5) |
 | 2026-12-09 | Textos da UI em `src/shared/*.js` (não em JSON) | CSP `connect-src 'none'` impede carregar JSON; i18n fica para a fase 2 |
 | 2026-12-09 | Extensões: verificador CRX3 e unzip próprios; loja exige prova da Web Store; arquivo/pasta só avisa | Formato público; sem dependências; arquivo local pode ser de desenvolvedor |
 | 2026-12-09 | Perigosas = confirmação dupla (não recusa) | Pedido do usuário; o main exige `confirmDanger` literal |

@@ -199,7 +199,7 @@ export const VALIDATORS = {
     }
     // verificação diária de atualização das extensões da loja
     if (has(p, 'extensionUpdates')) out.extensionUpdates = { check: bool(obj(p.extensionUpdates).check, 'extensionUpdates.check') };
-    // rodada 8: aviso de versão nova do IdleX (1×/dia)
+    // rodada 8: aviso de versão nova do IdleStack (1×/dia)
     if (has(p, 'appUpdates')) out.appUpdates = { check: bool(obj(p.appUpdates).check, 'appUpdates.check') };
     // rodada 9: avisos no celular (ntfy). Objeto completo; ligado exige tópico válido
     if (has(p, 'phone')) out.phone = phoneSettings(p.phone);

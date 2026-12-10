@@ -30,12 +30,12 @@ test.beforeAll(async () => {
       return;
     }
     if (req.url === '/api/releases/latest') return json({ tag_name: 'v9.9.9' });
-    if (req.url === '/api/releases/tags/v9.9.9') return json({ tag_name: 'v9.9.9', assets: [{ name: 'IdleX-Setup.exe', size: EXE.length, digest: `sha256:${SHA}` }] });
-    if (req.url === '/download/v9.9.9/IdleX-Setup.exe.sha256') {
+    if (req.url === '/api/releases/tags/v9.9.9') return json({ tag_name: 'v9.9.9', assets: [{ name: 'IdleStack-Setup.exe', size: EXE.length, digest: `sha256:${SHA}` }] });
+    if (req.url === '/download/v9.9.9/IdleStack-Setup.exe.sha256') {
       res.writeHead(200);
-      return res.end(`${badHash ? 'f'.repeat(64) : SHA}  dist/IdleX-Setup.exe\n`);
+      return res.end(`${badHash ? 'f'.repeat(64) : SHA}  dist/IdleStack-Setup.exe\n`);
     }
-    if (req.url === '/download/v9.9.9/IdleX-Setup.exe') {
+    if (req.url === '/download/v9.9.9/IdleStack-Setup.exe') {
       res.writeHead(302, { location: '/assets/1' }); // redirecionamento no mesmo host permitido
       return res.end();
     }
@@ -58,7 +58,7 @@ test('rodada 9: aviso de versão, hash errado recusado, download conferido; ntfy
     const win = await app.firstWindow();
     await win.waitForFunction(() => typeof window.deck?.getState === 'function');
     await app.evaluate(() => globalThis.__idlexUpdate.check());
-    await expect(win.locator('#update-text')).toHaveText('IdleX 9.9.9 disponível', { timeout: 10_000 });
+    await expect(win.locator('#update-text')).toHaveText('IdleStack 9.9.9 disponível', { timeout: 10_000 });
     await expect(win.locator('#btn-update-later')).toBeVisible();
     const dir = await app.evaluate(() => globalThis.__idlexUpdate.dir());
 
@@ -73,9 +73,9 @@ test('rodada 9: aviso de versão, hash errado recusado, download conferido; ntfy
     await win.locator('#btn-update-now').click();
     await expect.poll(() => app.evaluate(() => globalThis.__idlexUpdate.launched().length), { timeout: 10_000 }).toBe(1);
     const [{ file }] = await app.evaluate(() => globalThis.__idlexUpdate.launched());
-    expect(path.basename(file)).toBe('IdleX-Setup.exe');
+    expect(path.basename(file)).toBe('IdleStack-Setup.exe');
     expect(fs.readFileSync(file)).toEqual(EXE);
-    await expect(win.locator('#update-text')).toHaveText('Instalando IdleX 9.9.9…');
+    await expect(win.locator('#update-text')).toHaveText('Instalando IdleStack 9.9.9…');
 
     // ntfy: gerar tópico e Enviar teste chega no servidor (sem cookie)
     await win.locator('#btn-settings').click();
@@ -84,7 +84,7 @@ test('rodada 9: aviso de versão, hash errado recusado, download conferido; ntfy
     const topic = await win.locator('#phone-topic').inputValue();
     await win.locator('#phone-test').click();
     await expect(win.locator('#phone-status')).toHaveText(/Teste enviado/, { timeout: 10_000 });
-    expect(posts).toEqual([{ url: `/${topic}`, title: 'IdleX: teste', tags: 'tada', cookie: null, body: expect.stringContaining('Funcionou') }]);
+    expect(posts).toEqual([{ url: `/${topic}`, title: 'IdleStack: teste', tags: 'tada', cookie: null, body: expect.stringContaining('Funcionou') }]);
     fs.rmSync(dir, { recursive: true, force: true });
   } finally {
     await app.close();

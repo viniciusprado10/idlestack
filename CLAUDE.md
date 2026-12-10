@@ -1,4 +1,4 @@
-# IdleX
+# IdleStack
 
 Navegador multi-conta para jogos idle de navegador (Electron), com cada conta numa partição isolada.
 Objetivo: controle total do código para que nenhuma credencial ou sessão de jogo saia da máquina.

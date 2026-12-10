@@ -1,6 +1,6 @@
 // Evo Assistente: content script isolado. Recebe do MAIN world (pagina.js) os eventos saneados pelo canal
 // autenticado, aprende as caçadas da janela do jogo, guarda o estado no chrome.storage.local (da partição da
-// conta, no IdleX) e desenha o painel. Ações no jogo só a partir de um clique REAL do usuário (isTrusted).
+// conta, no IdleStack) e desenha o painel. Ações no jogo só a partir de um clique REAL do usuário (isTrusted).
 (function () {
   'use strict';
 
@@ -72,7 +72,7 @@
     }
   }
 
-  // 2) Armazenamento (por partição no IdleX; por perfil no Chrome)
+  // 2) Armazenamento (por partição no IdleStack; por perfil no Chrome)
   let timerSalvar = null;
   function salvar() {
     if (timerSalvar) return; // já agendado: grava o estado mais novo quando disparar (sem adiar para sempre)

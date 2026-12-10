@@ -130,7 +130,7 @@ describe('login com Google (UA identificado só em accounts.google.com)', () => 
     const { GOOGLE_LOGIN_URLS, googleLoginUserAgent, useGoogleLoginUserAgent } = await import('../src/main/security.js');
     expect(GOOGLE_LOGIN_URLS).toEqual(['https://accounts.google.com/*']);
     const base = 'Mozilla/5.0 (Windows NT 10.0) AppleWebKit/537.36 Chrome/140.0.0.0 Electron/45.6.2 Safari/537.36';
-    expect(googleLoginUserAgent(base)).toBe('Mozilla/5.0 (Windows NT 10.0) AppleWebKit/537.36 Chrome/140.0.0.0 Safari/537.36 IdleX/1.0');
+    expect(googleLoginUserAgent(base)).toBe('Mozilla/5.0 (Windows NT 10.0) AppleWebKit/537.36 Chrome/140.0.0.0 Safari/537.36 IdleStack/1.0');
     let filter, handler;
     const ses = { getUserAgent: () => base, webRequest: { onBeforeSendHeaders: (f, h) => { filter = f; handler = h; } } };
     useGoogleLoginUserAgent(ses);

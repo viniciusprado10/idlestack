@@ -73,21 +73,21 @@ export function accountLabel(config, id, hideNames) {
 }
 
 const PHONE_TEXT = Object.freeze({
-  crashed: { what: 'caiu', body: 'A página do jogo caiu. O IdleX reabre sozinho.', tags: 'warning', priority: 'high' },
+  crashed: { what: 'caiu', body: 'A página do jogo caiu. O IdleStack reabre sozinho.', tags: 'warning', priority: 'high' },
   frozen: { what: 'travou', body: 'O jogo parou de responder.', tags: 'warning', priority: 'high' },
-  offline: { what: 'sem conexão', body: 'A página do jogo não carregou. O IdleX tenta de novo sozinho.', tags: 'warning', priority: 'high' },
-  'gave-up': { what: 'parou', body: 'A conta caiu muitas vezes e o IdleX parou de tentar.', tags: 'rotating_light', priority: 'urgent' },
+  offline: { what: 'sem conexão', body: 'A página do jogo não carregou. O IdleStack tenta de novo sozinho.', tags: 'warning', priority: 'high' },
+  'gave-up': { what: 'parou', body: 'A conta caiu muitas vezes e o IdleStack parou de tentar.', tags: 'rotating_light', priority: 'urgent' },
   up: { what: 'voltou', body: 'A conta está online de novo.', tags: 'white_check_mark', priority: 'default' },
 });
 
 /** Mensagem de um evento: { title, body, tags, priority } (só nome + evento). */
 export function phoneMessage(ev, label) {
   const t = PHONE_TEXT[eventKey(ev)] ?? PHONE_TEXT.crashed;
-  return { title: `IdleX: ${label} ${t.what}`, body: t.body, tags: t.tags, priority: t.priority };
+  return { title: `IdleStack: ${label} ${t.what}`, body: t.body, tags: t.tags, priority: t.priority };
 }
 
 export function testMessage() {
-  return { title: 'IdleX: teste', body: 'Funcionou! Os avisos das suas contas vão chegar aqui.', tags: 'tada', priority: 'default' };
+  return { title: 'IdleStack: teste', body: 'Funcionou! Os avisos das suas contas vão chegar aqui.', tags: 'tada', priority: 'default' };
 }
 
 /** Cabeçalho HTTP só aceita ASCII: texto com acento vai em RFC 2047 (o ntfy decodifica). */
@@ -198,7 +198,7 @@ export class PhoneNotifier {
 
   /** Botão "Enviar teste" (servidor e tópico do formulário, já validados). Erro sobe para a UI. */
   async test({ server, topic }) {
-    if (this.isPaused()) throw new NtfyError('o IdleX está pausado');
+    if (this.isPaused()) throw new NtfyError('o IdleStack está pausado');
     if (!this.limiter.allow('test', this.now(), NTFY_LIMITS.testGapMs)) throw new NtfyError('espere alguns segundos para testar de novo');
     return this.send(server, topic, testMessage());
   }

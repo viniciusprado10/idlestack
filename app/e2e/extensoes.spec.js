@@ -122,7 +122,7 @@ const storagePathOf = (app, id) => app.evaluate(({ session }, accId) => session.
 test('extensão: desligada não roda; ligada em A roda só em A; painel na partição de A; desligar remove', async () => {
   const { app, win } = await launch();
   const { report, res } = await installFrom(app, win, 'folder', FIXTURE);
-  expect(report.name).toBe('Marca de teste do IdleX');
+  expect(report.name).toBe('Marca de teste do IdleStack');
   expect(report.compat).toBe(true);
   expect(report.page).toBe('painel.html');
   const extId = res.id;
@@ -225,7 +225,7 @@ test('S33: extensão não alcança as páginas de login do Google; a página da 
   await expect.poll(() => okCount(win), { timeout: 20_000 }).toBe(1);
   await win.evaluate(([e, acc]) => window.deck.setExtensionEnabled(e, acc, true), [res.id, a.id]);
   await expect.poll(() => marca(app, a.id).catch(() => null), { timeout: 15_000 }).toBe('sim');
-  // erros de rede da sessão de A: ERR_BLOCKED_BY_CLIENT = cancelado pelo IdleX; outro erro = chegou a tentar
+  // erros de rede da sessão de A: ERR_BLOCKED_BY_CLIENT = cancelado pelo IdleStack; outro erro = chegou a tentar
   await app.evaluate(({ session }, id) => {
     globalThis.__erros = [];
     session.fromPartition(`persist:acct-${id}`).webRequest.onErrorOccurred((d) => globalThis.__erros.push(`${new URL(d.url).pathname} ${d.error}`));
@@ -235,7 +235,7 @@ test('S33: extensão não alcança as páginas de login do Google; a página da 
   await win.locator(`.cell[data-id="${a.id}"] .ext-open`).click();
   await expect.poll(() => extWindow(app, res.id).then((w) => w?.url ?? null), { timeout: 10_000 }).not.toBeNull();
   expect(await extResult(app, res.id, tentar('/da-extensao'))).toBe('falhou');
-  expect(await inGame(app, a.id, tentar('/do-jogo'))).toBe('falhou'); // porta fechada, mas não foi o IdleX
+  expect(await inGame(app, a.id, tentar('/do-jogo'))).toBe('falhou'); // porta fechada, mas não foi o IdleStack
   await expect.poll(erros).toEqual(expect.arrayContaining(['/da-extensao net::ERR_BLOCKED_BY_CLIENT']));
   const doJogo = (await erros()).find((e) => e.startsWith('/do-jogo'));
   expect(doJogo).toBeTruthy();
@@ -319,7 +319,7 @@ test('UI: diálogo Extensões lista, liga por conta e remove com confirmação',
   await expect.poll(() => okCount(win), { timeout: 20_000 }).toBe(1);
   await win.click('#btn-extensions');
   const card = win.locator(`.ext-card[data-ext-id="${res.id}"]`);
-  await expect(card).toContainText('Marca de teste do IdleX');
+  await expect(card).toContainText('Marca de teste do IdleStack');
   await expect(card).toContainText('modo de compatibilidade');
   await card.locator(`input[data-account-id="${a.id}"]`).check();
   await expect(win.locator('#ext-notice')).toContainText('recarregada');

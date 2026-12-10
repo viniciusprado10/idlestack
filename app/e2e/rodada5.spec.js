@@ -195,7 +195,7 @@ test('B1/B3: aviso na 1ª ida para a bandeja; diálogo de fechar com a janela re
   await expect.poll(() => mainWin(app, (w) => w.isMinimized())).toBe(true);
   await mainWin(app, (w) => w.close());
   await expect.poll(() => dialogs(app).then((d) => d.length)).toBe(1);
-  expect(await dialogs(app)).toEqual([{ title: 'Fechar o IdleX', minimized: false, visible: true }]);
+  expect(await dialogs(app)).toEqual([{ title: 'Fechar o IdleStack', minimized: false, visible: true }]);
   expect(await mainWin(app, (w) => w.isDestroyed())).toBe(false);
 
   // B1: 1ª vez que o X esconde na bandeja → 1 aviso; a 2ª vez, não
@@ -217,13 +217,13 @@ test('B4: ligar o início com o Windows pela UI pede confirmação nativa', asyn
   await stubDialog(app, 1); // Cancelar
   await expect(win.evaluate(() => window.deck.updateSettings({ startWithWindows: true }))).rejects.toThrow(/não confirmado/);
   expect((await getState(win)).config.startWithWindows).toBe(false);
-  expect(await app.evaluate(() => globalThis.__multideckLoginItem)).toEqual({ openAtLogin: false, args: ['--hidden'], name: 'IdleX' });
+  expect(await app.evaluate(() => globalThis.__multideckLoginItem)).toEqual({ openAtLogin: false, args: ['--hidden'], name: 'IdleStack' });
   expect((await dialogs(app)).map((d) => d.title)).toEqual(['Iniciar com o Windows']);
 
   await stubDialog(app, 0); // confirmar
   await win.evaluate(() => window.deck.updateSettings({ startWithWindows: true }));
   expect((await getState(win)).config.startWithWindows).toBe(true);
-  expect(await app.evaluate(() => globalThis.__multideckLoginItem)).toEqual({ openAtLogin: true, args: ['--hidden'], name: 'IdleX' });
+  expect(await app.evaluate(() => globalThis.__multideckLoginItem)).toEqual({ openAtLogin: true, args: ['--hidden'], name: 'IdleStack' });
   // desligar e repetir o "ligado" não perguntam
   await stubDialog(app, 1);
   await win.evaluate(() => window.deck.updateSettings({ startWithWindows: true }));

@@ -1,9 +1,9 @@
 {
-  "name": "idlex",
-  "productName": "IdleX",
-  "version": "1.0.3",
+  "name": "idlestack",
+  "productName": "IdleStack",
+  "version": "1.1.0",
   "description": "Navegador multi-conta para jogos idle, com contas isoladas e sem telemetria",
-  "author": "IdleX contributors",
+  "author": "IdleStack contributors",
   "license": "MIT",
   "private": true,
   "type": "module",
@@ -17,9 +17,9 @@
     "dist": "node scripts/dist.js"
   },
   "build": {
-    "appId": "IdleX",
-    "productName": "IdleX",
-    "copyright": "Copyright (c) IdleX contributors",
+    "appId": "IdleStack",
+    "productName": "IdleStack",
+    "copyright": "Copyright (c) IdleStack contributors",
     "directories": {
       "output": "dist",
       "buildResources": "build"
@@ -50,7 +50,7 @@
         }
       ],
       "icon": "build/icon.ico",
-      "executableName": "IdleX"
+      "executableName": "IdleStack"
     },
     "nsis": {
       "oneClick": false,
@@ -58,11 +58,12 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": "always",
       "createStartMenuShortcut": true,
-      "shortcutName": "IdleX",
+      "shortcutName": "IdleStack",
+      "guid": "2649d496-40db-5826-a74b-833bfaf082c5",
       "installerIcon": "build/icon.ico",
       "uninstallerIcon": "build/icon.ico",
       "deleteAppDataOnUninstall": false,
-      "artifactName": "IdleX-Setup.${ext}",
+      "artifactName": "IdleStack-Setup.${ext}",
       "differentialPackage": false
     }
   },

@@ -56,7 +56,7 @@ test('alertas, limpar dados pelo Editar conta, backup sem credenciais e janela l
     // 1) queda: aviso + bandeja em alerta; volta: aviso + bandeja normal; clique foca a conta
     const b = await win.evaluate((u) => window.deck.addAccount('B', u), dead);
     await expect.poll(() => alertLog(app).then((l) => l.map((n) => n.title)), { timeout: 20_000 }).toContain('B: sem conexão');
-    await expect.poll(() => tray(app)).toMatchObject({ tooltip: 'IdleX: 1 precisa de atenção', alert: true });
+    await expect.poll(() => tray(app)).toMatchObject({ tooltip: 'IdleStack: 1 precisa de atenção', alert: true });
     await win.evaluate(([id, u]) => window.deck.updateAccount({ id, url: u }), [b.id, base]);
     await expect.poll(() => alertLog(app).then((l) => l.at(-1)?.title), { timeout: 20_000 }).toBe('B: voltou');
     await expect.poll(() => tray(app).then((t) => t.alert)).toBe(false);

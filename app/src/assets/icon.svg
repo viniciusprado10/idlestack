@@ -1,12 +1,13 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
-  <title>IdleX</title>
+  <title>IdleStack</title>
   <defs>
     <linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6d7cff"/><stop offset="1" stop-color="#a46bff"/></linearGradient>
   </defs>
   <rect width="512" height="512" rx="117.76" fill="url(#g)"/>
-  <rect x="163.84" y="87.04" width="276.48" height="215.04" rx="35.84" fill="#ffffff" fill-opacity="0.35"/>
-  <rect x="117.76" y="143.36" width="276.48" height="215.04" rx="35.84" fill="#ffffff" fill-opacity="0.6"/>
-  <rect x="71.68" y="199.68" width="276.48" height="215.04" rx="35.84" fill="#ffffff"/>
-  <path d="M148.48 368.64 L271.36 245.76" stroke="#9a5cf5" stroke-width="36.86" stroke-linecap="round"/>
-  <path d="M148.48 245.76 L271.36 368.64" stroke="#4a3fd8" stroke-width="57.34" stroke-linecap="round"/>
+  <rect x="194.56" y="61.44" width="256" height="194.56" rx="30.72" fill="#ffffff" fill-opacity="0.25"/>
+  <rect x="148.48" y="112.64" width="256" height="194.56" rx="30.72" fill="#ffffff" fill-opacity="0.45"/>
+  <rect x="102.4" y="163.84" width="256" height="194.56" rx="30.72" fill="#ffffff" fill-opacity="0.7"/>
+  <rect x="56.32" y="215.04" width="256" height="194.56" rx="30.72" fill="#ffffff"/>
+  <path d="M117.76 266.24 L220.16 266.24 L117.76 368.64 L220.16 368.64" fill="none" stroke="#4a3fd8" stroke-width="30.72" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M240.64 235.52 L286.72 235.52 L240.64 281.6 L286.72 281.6" fill="none" stroke="#9a5cf5" stroke-width="18.43" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>

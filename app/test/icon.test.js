@@ -24,7 +24,7 @@ function readPng(buf) {
   return chunks;
 }
 
-describe('ícone do IdleX', () => {
+describe('ícone do IdleStack', () => {
   it('PNG RGBA com CRC certo e tamanho pedido', () => {
     const chunks = readPng(logoPng(32));
     expect(chunks.map((c) => c.type)).toEqual(['IHDR', 'IDAT', 'IEND']);
@@ -33,7 +33,7 @@ describe('ícone do IdleX', () => {
     expect(zlib.inflateSync(chunks[1].data)).toHaveLength((32 * 4 + 1) * 32);
   });
 
-  it('cantos transparentes, fundo em degradê azul → violeta, carta branca na frente e X escuro', () => {
+  it('cantos transparentes, fundo em degradê azul → violeta, carta branca na frente e Z escuro', () => {
     const size = 64;
     const px = drawLogo(size);
     const at = (x, y) => [...px.subarray((y * size + x) * 4, (y * size + x) * 4 + 4)];
@@ -43,8 +43,8 @@ describe('ícone do IdleX', () => {
     const bottomRight = at(58, 52); // perto do inferior direito: mais violeta
     expect(topLeft[3]).toBe(255);
     expect(topLeft[0]).toBeLessThan(bottomRight[0]);
-    expect(at(Math.round(0.17 * size), Math.round(0.78 * size)).slice(0, 3)).toEqual([255, 255, 255]); // carta da frente
-    const center = at(Math.round(0.41 * size), Math.round(0.6 * size)); // cruzamento do X: haste escura
+    expect(at(Math.round(0.15 * size), Math.round(0.62 * size)).slice(0, 3)).toEqual([255, 255, 255]); // carta da frente
+    const center = at(Math.round(0.33 * size), Math.round(0.62 * size)); // meio da diagonal do Z: traço escuro
     expect(center[2]).toBeGreaterThan(center[0] + 60);
     expect(center[0]).toBeLessThan(160);
   });

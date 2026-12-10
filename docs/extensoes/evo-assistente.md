@@ -86,7 +86,7 @@ recomendação. Para o Digimon de nível L e uma zona [min, max]: faixa ideal L�
 
 ## Armazenamento
 
-`chrome.storage.local` chave `evo` (por partição no IdleX, por perfil no Chrome): zonas e atributos
+`chrome.storage.local` chave `evo` (por partição no IdleStack, por perfil no Chrome): zonas e atributos
 aprendidos, critérios do mercado, registro, posição/estado do painel, Digimon escolhido. A lista de Digimons
 fica só em memória (volta a cada login). "Apagar dados guardados" na página da extensão.
 
@@ -130,7 +130,7 @@ só pede `storage` e o host do jogo) e nunca dá ao jogo mais poder do que ele j
 
 - `app/test/ext-evo-logica.test.js`: protocolo (decodificação, saneamento sem token, quadro único), regras
   contra os exemplos da wiki, ranqueamento, mercado, estado.
-- `app/test/ext-evo-seguranca.test.js`: manifest mínimo, analisador do IdleX sem perigos, nenhuma rede,
+- `app/test/ext-evo-seguranca.test.js`: manifest mínimo, analisador do IdleStack sem perigos, nenhuma rede,
   `eval`/`innerHTML`, `localStorage` só a chave do Auto-Farm, um único envio no socket, `isTrusted` e nonce.
 - `app/e2e/ext-evo.spec.js`: jogo falso local (Engine.IO/Socket.IO, dados fictícios); cópia do manifest com o
   host local; instala pela pasta, liga só em A; painel em A e não em B; ranqueamento; clique de script não
@@ -150,6 +150,6 @@ A extensão não leva nenhuma tabela do jogo. Ela lê a **wiki pública do próp
   A wiki não lista as caçadas uma a uma ("a regra gera todas"); o catálogo é gerado dessas regras + lista de
   espécies + fichas (`zonasDaWiki`). Nenhuma tabela vai no pacote.
 
-Tudo fica só no cache local da extensão (`chrome.storage.local`, chave `evoWiki`, por conta no IdleX). Os pedidos
+Tudo fica só no cache local da extensão (`chrome.storage.local`, chave `evoWiki`, por conta no IdleStack). Os pedidos
 são GET simples, sem cookies, sem seguir redirecionamentos e com limite de tamanho (`src/wiki.js`, o único ponto de
 rede da extensão). Se a wiki estiver fora do ar, o painel continua funcionando e ainda dá para marcar o atributo à mão.

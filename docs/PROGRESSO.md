@@ -1,5 +1,23 @@
 # Progresso — quadro do agente mestre
 
+## Rodada 10 — 2026-12-10 (nome novo: IdleStack, versão 1.1.0)
+
+**Feito** (plano em `docs/plano-idlestack.md`)
+1. Troca IdleX → **IdleStack** em app (productName, executável, atalho, appId e AppUserModelID "IdleStack"), UI,
+   bandeja, notificações, título do ntfy, backup, instalador `IdleStack-Setup.exe` (dist.js, release.yml), site,
+   README, SECURITY.md, LICENSE e docs. UA do login Google: `IdleStack/1.0` (e `cleanUserAgent` tira `IdleStack/x`).
+2. Migração: `IdleX` entra no topo de `LEGACY_DATA_DIRS` (mesmas regras: só pasta com `config.json` do app);
+   "IdleX" em `LEGACY_LOGIN_ITEM_NAMES` (removido só se o exe estiver na pasta deste app).
+3. Instalador: `nsis.guid` fixo no GUID do appId antigo "IdleX" → a 1.1.0 instala por cima da 1.0.x (mesma pasta,
+   uma só entrada em "Aplicativos") em vez de criar um segundo app.
+4. Transição do atualizador: o release.yml publica também `IdleX-Setup.exe` (cópia, `.sha256` com o nome antigo)
+   para o aviso "Atualizar agora" da 1.0.x continuar funcionando.
+5. Ícone novo (`src/main/icon.js`, `npm run icons`): 4 janelas em cascata e "zZ"; `site/icon.svg` e `favicon.png`.
+6. Identificadores internos mantidos (partições `idlex-update`/`idlex-ntfy`/`multideck-download`, formato de backup,
+   variáveis de teste): não aparecem para o usuário e trocar quebraria compatibilidade.
+
+**Pendente**: renomear o repositório, testar o redirecionamento da API e dos downloads (ver o plano), release 1.1.0.
+
 ## Rodada 9 — 2026-12-10 (atualização com pergunta, avisos no celular, Pix com QR)
 
 **Feito**

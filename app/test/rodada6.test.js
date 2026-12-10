@@ -45,7 +45,7 @@ describe('alertas', () => {
     t.observe({ config: c, status: st('ok', 'ok'), now: 0 });
     t.observe({ config: c, status: st('offline', 'gave-up'), now: 10 });
     const n = t.flush({ now: 10 + BATCH_MS, names });
-    expect(n.title).toBe('IdleX: 2 contas precisam de atenção');
+    expect(n.title).toBe('IdleStack: 2 contas precisam de atenção');
     expect(n.body).toContain('Ana, Bia');
     const t2 = new AlertTracker();
     t2.observe({ config: c, status: st('ok', 'ok'), now: 0 });
@@ -62,9 +62,9 @@ describe('alertas', () => {
     const c = cfg();
     expect(attentionIds(c, st('offline', 'ok'))).toEqual([A]);
     expect(attentionIds(c, st('offline', 'ok'), true)).toEqual([]);
-    expect(attentionTooltip(2)).toBe('IdleX: 2 precisam de atenção');
+    expect(attentionTooltip(2)).toBe('IdleStack: 2 precisam de atenção');
     const m = trayMenuModel(c, st('offline', 'frozen'), { attention: 2 });
-    expect(m).toMatchObject({ tooltip: 'IdleX: 2 precisam de atenção', alert: true });
+    expect(m).toMatchObject({ tooltip: 'IdleStack: 2 precisam de atenção', alert: true });
     expect(trayMenuModel(c, {}, { paused: true, attention: 2 }).alert).toBe(false);
     const a = drawAlertLogo(32);
     const plain = drawLogo(32);

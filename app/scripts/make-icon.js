@@ -1,4 +1,4 @@
-// Gera os ícones do IdleX (rodar de novo se o desenho em src/main/icon.js mudar):
+// Gera os ícones do IdleStack (rodar de novo se o desenho em src/main/icon.js mudar):
 // - src/assets: tray.png (16), tray@2x.png (32), icon-256.png, icon.ico (16–256), icon.svg — usados pelo app;
 // - build/icons: PNG 16–512 e build/icon.ico — usados pelo instalador (electron-builder).
 import fs from 'node:fs';

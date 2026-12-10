@@ -66,7 +66,7 @@ export function buildBackup(config, now = new Date()) {
 
 export class BackupError extends Error {}
 
-/** Lê o texto do arquivo; erro legível se não for um backup do IdleX. */
+/** Lê o texto do arquivo; erro legível se não for um backup do IdleStack. */
 export function parseBackup(text) {
   if (typeof text !== 'string' || Buffer.byteLength(text) > BACKUP_MAX_BYTES) throw new BackupError('arquivo grande demais');
   let raw;
@@ -75,7 +75,7 @@ export function parseBackup(text) {
   } catch {
     throw new BackupError('o arquivo não é um JSON válido');
   }
-  if (!raw || typeof raw !== 'object' || raw.format !== BACKUP_FORMAT) throw new BackupError('o arquivo não é um backup do IdleX');
+  if (!raw || typeof raw !== 'object' || raw.format !== BACKUP_FORMAT) throw new BackupError('o arquivo não é um backup do IdleStack');
   if (raw.version !== BACKUP_VERSION) throw new BackupError('versão de backup não suportada');
   return raw;
 }

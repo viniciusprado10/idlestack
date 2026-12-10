@@ -159,7 +159,7 @@ test('pausar fecha as páginas (sem processo, RAM e rede), não mexe no config; 
   expect(runningMap(configOnDisk(userData))).toEqual({ [a]: true, [b]: true, [c]: false, [d]: false });
   // amostragem, suspensão e bandeja
   const s = await bg(app);
-  expect(s).toMatchObject({ paused: true, sampling: false, power: false, tray: { tooltip: 'IdleX: pausado' } });
+  expect(s).toMatchObject({ paused: true, sampling: false, power: false, tray: { tooltip: 'IdleStack: pausado' } });
   expect(s.trayMenu.pauseItem).toEqual({ label: 'Retomar', enabled: true });
   expect(s.trayMenu.accounts).toEqual(['A: pausada', 'B: pausada', 'C: desligada', 'D: desligada']);
   const m0 = await win.evaluate(() => window.__m.length);
@@ -167,7 +167,7 @@ test('pausar fecha as páginas (sem processo, RAM e rede), não mexe no config; 
   expect(await win.evaluate(() => window.__m.length)).toBe(m0);
   // UI: células "Pausada", aviso central, botão Retomar, ações que precisam da conta desabilitadas
   await expect(win.locator('#pause-notice')).toBeVisible();
-  await expect(win.locator('#pause-notice-text')).toHaveText('IdleX pausado — clique em Retomar');
+  await expect(win.locator('#pause-notice-text')).toHaveText('IdleStack pausado — clique em Retomar');
   await expect(win.locator('#btn-pause')).toHaveText('▶ Retomar');
   await expect(win.locator(`.cell[data-id="${a}"] .st`)).toHaveText('Pausada');
   await expect(win.locator(`.cell[data-id="${b}"] .st`)).toHaveText('Pausada');
@@ -200,7 +200,7 @@ test('pausar fecha as páginas (sem processo, RAM e rede), não mexe no config; 
   const p1 = totalPings();
   await expect.poll(() => totalPings(), { timeout: 5_000 }).toBeGreaterThan(p1);
   const resumed = await bg(app);
-  expect(resumed).toMatchObject({ paused: false, sampling: true, power: true, tray: { tooltip: 'IdleX: 2 contas ligadas' } });
+  expect(resumed).toMatchObject({ paused: false, sampling: true, power: true, tray: { tooltip: 'IdleStack: 2 contas ligadas' } });
   const m1 = await win.evaluate(() => window.__m.length);
   await expect.poll(() => win.evaluate(() => window.__m.length), { timeout: 10_000 }).toBeGreaterThan(m1);
   await expect(win.locator('#pause-notice')).toBeHidden();
@@ -223,7 +223,7 @@ test('Ctrl+Shift+P com o foco no jogo pausa; na UI retoma com posição, zoom e 
   await keyToAccount(app, a, 'P', ['control', 'shift']);
   await expect.poll(() => getState(win).then((s) => s.paused)).toBe(true);
   for (const id of [a, b]) await expect.poll(() => accountContents(app, id), { timeout: 10_000 }).toBe(0);
-  expect((await bg(app)).tray.tooltip).toBe('IdleX: pausado');
+  expect((await bg(app)).tray.tooltip).toBe('IdleStack: pausado');
 
   // repetição do atalho segurado não alterna de novo
   await app.evaluate(async ({ BrowserWindow }) => {
@@ -247,7 +247,7 @@ test('Ctrl+Shift+P com o foco no jogo pausa; na UI retoma com posição, zoom e 
     expect(now.url).toBe(before[id].url);
     expect(now.pid).not.toBe(before[id].pid); // página nova de verdade
   }
-  expect((await bg(app)).tray.tooltip).toBe('IdleX: 2 contas ligadas');
+  expect((await bg(app)).tray.tooltip).toBe('IdleStack: 2 contas ligadas');
 
   // pausa e fecha o app pausado: ao reabrir, tudo volta ao normal (a pausa não persiste)
   await win.evaluate(() => window.deck.pauseAll());

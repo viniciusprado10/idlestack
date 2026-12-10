@@ -1,5 +1,5 @@
-// Ícone próprio do IdleX: quadrado arredondado com o degradê azul-violeta da UI (#6d7cff → #a46bff, 135°),
-// três "janelas" empilhadas (as contas) e, na da frente, um "X" de duas hastes (grossa escura, fina violeta).
+// Ícone próprio do IdleStack: quadrado arredondado com o degradê azul-violeta da UI (#6d7cff → #a46bff, 135°),
+// quatro "janelas" em cascata (a pilha de contas) e, na da frente, um "zZ" de idle (Z grosso escuro, z fino violeta).
 // Uma única descrição geométrica (LOGO) gera o SVG (logoSvg) e o rasterizador sem dependências (drawLogo).
 // `scripts/make-icon.js` grava src/assets (bandeja, janela, .ico, .svg) e build/icons (PNG 16–512);
 // test/icon.test.js confere que os arquivos estão em dia.
@@ -7,29 +7,38 @@ import zlib from 'node:zlib';
 
 const FROM = [0x6d, 0x7c, 0xff];
 const TO = [0xa4, 0x6b, 0xff];
-const INK = [0x4a, 0x3f, 0xd8]; // haste "\\" do X: tom escuro do degradê
-const INK2 = [0x9a, 0x5c, 0xf5]; // haste "/" do X, mais fina: violeta do fim do degradê
+const INK = [0x4a, 0x3f, 0xd8]; // "Z" grande: tom escuro do degradê
+const INK2 = [0x9a, 0x5c, 0xf5]; // "z" pequeno: violeta do fim do degradê
 const SUB = 4; // supersampling 4×4 para bordas suaves
 
-/** Geometria em coordenadas normalizadas (0..1). Cartas: [x0, y0, x1, y1, opacidade do branco]. */
+/** Geometria em coordenadas normalizadas (0..1). Cartas: [x0, y0, x1, y1, opacidade do branco], do fundo à frente. */
 export const LOGO = Object.freeze({
   radius: 0.23,
   cards: [
-    [0.32, 0.17, 0.86, 0.59, 0.35],
-    [0.23, 0.28, 0.77, 0.7, 0.6],
-    [0.14, 0.39, 0.68, 0.81, 1],
+    [0.38, 0.12, 0.88, 0.5, 0.25],
+    [0.29, 0.22, 0.79, 0.6, 0.45],
+    [0.2, 0.32, 0.7, 0.7, 0.7],
+    [0.11, 0.42, 0.61, 0.8, 1],
   ],
-  cardRadius: 0.07,
-  mark: { cx: 0.41, cy: 0.6, r: 0.12, half: [0.056, 0.036] },
+  cardRadius: 0.06,
+  // letras "Z": caixa [x0, y0, x1, y1] e meia espessura do traço
+  marks: [
+    { box: [0.23, 0.52, 0.43, 0.72], half: 0.03 },
+    { box: [0.47, 0.46, 0.56, 0.55], half: 0.018 },
+  ],
 });
 
-/** As duas hastes do X: [[x0, y0], [x1, y1]]. */
+/** Pontos do "Z" na caixa: topo, diagonal, base. */
+function zPoints([x0, y0, x1, y1]) {
+  return [[x0, y0], [x1, y0], [x0, y1], [x1, y1]];
+}
+
+/** Os traços de cada letra: [[[x0, y0], [x1, y1]], ...] por letra. */
 export function markSegments() {
-  const { cx, cy, r: k } = LOGO.mark;
-  return [
-    [[cx - k, cy - k], [cx + k, cy + k]],
-    [[cx - k, cy + k], [cx + k, cy - k]],
-  ];
+  return LOGO.marks.map(({ box }) => {
+    const p = zPoints(box);
+    return [[p[0], p[1]], [p[1], p[2]], [p[2], p[3]]];
+  });
 }
 
 /** Distância do ponto (px,py) ao segmento a→b. */
@@ -49,11 +58,13 @@ function inRoundedRect(x, y, x0, y0, x1, y1, r) {
 }
 
 const MARK = markSegments();
+const MARK_COLORS = [INK, INK2];
 
-/** Cor do X no ponto (a haste grossa fica por cima) ou null. */
+/** Cor das letras no ponto ou null. */
 function markAt(x, y) {
-  if (segDist(x, y, ...MARK[0]) <= LOGO.mark.half[0]) return INK;
-  if (segDist(x, y, ...MARK[1]) <= LOGO.mark.half[1]) return INK2;
+  for (let i = 0; i < MARK.length; i++) {
+    if (MARK[i].some(([a, b]) => segDist(x, y, a, b) <= LOGO.marks[i].half)) return MARK_COLORS[i];
+  }
   return null;
 }
 
@@ -110,17 +121,21 @@ export function logoSvg() {
         `  <rect x="${n(x0)}" y="${n(y0)}" width="${n(x1 - x0)}" height="${n(y1 - y0)}" rx="${n(LOGO.cardRadius)}" fill="#ffffff"${op < 1 ? ` fill-opacity="${op}"` : ''}/>`,
     )
     .join('\n');
-  const [[a0, a1], [b0, b1]] = MARK;
+  const letters = LOGO.marks
+    .map(({ box, half }, i) => {
+      const d = zPoints(box).map(([x, y], k) => `${k ? 'L' : 'M'}${n(x)} ${n(y)}`).join(' ');
+      return `  <path d="${d}" fill="none" stroke="${hex(MARK_COLORS[i])}" stroke-width="${n(half * 2)}" stroke-linecap="round" stroke-linejoin="round"/>`;
+    })
+    .join('\n');
   return [
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">',
-    '  <title>IdleX</title>',
+    '  <title>IdleStack</title>',
     '  <defs>',
     `    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${hex(FROM)}"/><stop offset="1" stop-color="${hex(TO)}"/></linearGradient>`,
     '  </defs>',
     `  <rect width="512" height="512" rx="${r}" fill="url(#g)"/>`,
     cards,
-    `  <path d="M${n(b0[0])} ${n(b0[1])} L${n(b1[0])} ${n(b1[1])}" stroke="${hex(INK2)}" stroke-width="${n(LOGO.mark.half[1] * 2)}" stroke-linecap="round"/>`,
-    `  <path d="M${n(a0[0])} ${n(a0[1])} L${n(a1[0])} ${n(a1[1])}" stroke="${hex(INK)}" stroke-width="${n(LOGO.mark.half[0] * 2)}" stroke-linecap="round"/>`,
+    letters,
     '</svg>',
     '',
   ].join('\n');

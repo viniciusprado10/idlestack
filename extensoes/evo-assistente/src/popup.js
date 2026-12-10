@@ -1,4 +1,4 @@
-// Evo Assistente: página da extensão (popup no Chrome; "abrir extensão" na célula da conta no IdleX).
+// Evo Assistente: página da extensão (popup no Chrome; "abrir extensão" na célula da conta no IdleStack).
 // Mostra um resumo do que está guardado e permite apagar. Só textContent.
 'use strict';
 

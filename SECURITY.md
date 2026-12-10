@@ -1,6 +1,6 @@
 # Segurança
 
-O IdleX guarda logins de jogos e de contas Google no seu computador. Levamos falhas de segurança a sério.
+O IdleStack guarda logins de jogos e de contas Google no seu computador. Levamos falhas de segurança a sério.
 
 ## Como avisar uma falha
 
@@ -22,12 +22,12 @@ crédito a quem avisou (se quiser).
 
 ## Conferir o instalador
 
-A partir da versão 1.0.1, o `IdleX-Setup.exe` das releases é gerado pelo GitHub Actions a partir do código público
+A partir da versão 1.0.1, o `IdleStack-Setup.exe` das releases é gerado pelo GitHub Actions a partir do código público
 ([workflow](.github/workflows/release.yml)), com prova de origem assinada. Para conferir que o arquivo que você
 baixou saiu deste código:
 
 ```
-gh attestation verify IdleX-Setup.exe --repo viniciusprado10/idlex
+gh attestation verify IdleStack-Setup.exe --repo viniciusprado10/idlex
 ```
 
 Cada release também traz o SHA-256 do instalador. Baixe só pela página de

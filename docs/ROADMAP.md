@@ -1,4 +1,4 @@
-# Roadmap do IdleX
+# Roadmap do IdleStack
 
 Mantido pelo agente `mestre`. Cada item tem dono (agente) e critério de pronto. Requisitos `Sn` em [SEGURANCA.md](SEGURANCA.md).
 Base: inventário de 53 funcionalidades comuns em decks multi-conta — 13 essenciais, 28 úteis,
@@ -79,6 +79,15 @@ Base: inventário de 53 funcionalidades comuns em decks multi-conta — 13 essen
 - [x] Repositório público: README, LICENSE MIT, .gitignore sem material de terceiros
 - [ ] Assinatura de código (evita o aviso do SmartScreen) — usuário
 - [ ] Publicar no GitHub (repositório + Release com o Setup) — usuário
+
+## Versão 1.1.0 — nome IdleStack (rodada 10)
+
+- [x] Nome **IdleStack** (antes IdleX): app, UI, bandeja, notificações, ntfy, instalador `IdleStack-Setup.exe`, site e docs
+- [x] Pasta `%APPDATA%\IdleStack` com migração de `IdleX` (e nomes anteriores); item antigo "IdleX" do início com o
+  Windows removido só se apontar para um exe da pasta deste app; `nsis.guid` do IdleX (instala por cima)
+- [x] Ícone novo: pilha de 4 janelas em cascata com "zZ"
+- [ ] Renomear o repositório no GitHub (idlex → idlestack) e trocar `REPO_URL` em `src/main/links.js` — usuário
+- [ ] Release 1.1.0 pelo build público e conferir a atualização 1.0.3 → 1.1.0
 
 ## Fora do escopo (decidido)
 

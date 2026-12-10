@@ -15,10 +15,10 @@ export const COOLDOWN_MS = 5 * 60_000;
 export const BATCH_MS = 3_000;
 
 const DOWN_TEXT = Object.freeze({
-  offline: { title: 'sem conexão', body: 'A página do jogo não carregou. O IdleX tenta de novo sozinho.' },
-  crashed: { title: 'caiu', body: 'A página do jogo caiu. O IdleX reabre sozinho.' },
+  offline: { title: 'sem conexão', body: 'A página do jogo não carregou. O IdleStack tenta de novo sozinho.' },
+  crashed: { title: 'caiu', body: 'A página do jogo caiu. O IdleStack reabre sozinho.' },
   frozen: { title: 'travou', body: 'O jogo parou de responder.' },
-  'gave-up': { title: 'parou', body: 'A conta caiu muitas vezes e o IdleX parou de tentar. Recarregue a conta.' },
+  'gave-up': { title: 'parou', body: 'A conta caiu muitas vezes e o IdleStack parou de tentar. Recarregue a conta.' },
 });
 
 export function alertsSettings(config) {
@@ -35,7 +35,7 @@ export function attentionIds(config, status, paused = false) {
 /** Tooltip da bandeja com contas precisando de atenção (null = usa o normal). */
 export function attentionTooltip(n) {
   if (!n) return null;
-  return `IdleX: ${n} ${n === 1 ? 'precisa' : 'precisam'} de atenção`;
+  return `IdleStack: ${n} ${n === 1 ? 'precisa' : 'precisam'} de atenção`;
 }
 
 /** Texto de uma notificação; `events` = [{ id, name, kind: 'down'|'up', status }] (já elegíveis). */
@@ -53,8 +53,8 @@ export function alertText(events) {
   if (down.length) lines.push(`Com problema: ${names(down)}.`);
   if (up.length) lines.push(`Voltaram: ${names(up)}.`);
   const title = down.length
-    ? `IdleX: ${down.length} ${down.length === 1 ? 'conta precisa' : 'contas precisam'} de atenção`
-    : `IdleX: ${up.length} contas voltaram`;
+    ? `IdleStack: ${down.length} ${down.length === 1 ? 'conta precisa' : 'contas precisam'} de atenção`
+    : `IdleStack: ${up.length} contas voltaram`;
   return { title, body: lines.join(' '), accountId: (down[0] ?? up[0]).id };
 }
 

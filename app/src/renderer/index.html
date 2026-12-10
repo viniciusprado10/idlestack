@@ -6,7 +6,7 @@
       http-equiv="Content-Security-Policy"
       content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'"
     />
-    <title>IdleX</title>
+    <title>IdleStack</title>
     <link rel="stylesheet" href="styles.css" />
   </head>
   <body>
@@ -23,10 +23,10 @@
         <span id="update-text"></span>
         <progress id="update-progress" max="100" value="0" hidden></progress>
         <button type="button" class="primary" id="btn-update-now" title="Baixa do GitHub, confere o SHA-256 e pergunta antes de fechar e instalar">Atualizar agora</button>
-        <button type="button" id="btn-update-later" title="Esconder até a próxima vez que o IdleX abrir">Depois</button>
+        <button type="button" id="btn-update-later" title="Esconder até a próxima vez que o IdleStack abrir">Depois</button>
         <button type="button" id="btn-update" title="Abre a página da versão nova no GitHub, no seu navegador">Ver novidades</button>
       </span>
-      <span class="usage app-usage" id="app-usage" title="RAM e CPU de todo o IdleX (todas as contas, GPU e janela principal)" hidden></span>
+      <span class="usage app-usage" id="app-usage" title="RAM e CPU de todo o IdleStack (todas as contas, GPU e janela principal)" hidden></span>
       <button type="button" id="btn-pause" aria-pressed="false" title="Fechar os jogos de todas as contas sem desligá-las (Ctrl+Shift+P)">⏸ Pausar tudo</button>
       <button type="button" id="btn-optimize-all" title="Otimizar a memória de todas as contas ligadas, uma de cada vez (não recarrega os jogos)">🧹 Otimizar todas</button>
       <span class="opt-all-status" id="optimize-all-status" role="status" aria-live="polite"></span>
@@ -42,8 +42,8 @@
         <p class="empty-hint" id="empty-hint">Nenhuma conta ainda. Clique em <strong>+ Conta</strong>.</p>
         <button type="button" class="add-group" id="btn-add-group" title="Criar um grupo de contas">+ Grupo</button>
         <div class="sidebar-foot">
-          <button type="button" id="btn-coffee" title="Apoie o IdleX com um Pix de qualquer valor">☕ Me paga um café?</button>
-          <button type="button" id="btn-feedback" title="Abre a página de feedback do IdleX no navegador (GitHub)">💬 Feedback</button>
+          <button type="button" id="btn-coffee" title="Apoie o IdleStack com um Pix de qualquer valor">☕ Me paga um café?</button>
+          <button type="button" id="btn-feedback" title="Abre a página de feedback do IdleStack no navegador (GitHub)">💬 Feedback</button>
         </div>
       </aside>
       <main id="stage" class="stage"></main>
@@ -109,7 +109,7 @@
     <dialog id="dlg-coffee" aria-labelledby="coffee-title">
       <form method="dialog">
         <h2 id="coffee-title">☕ Me paga um café?</h2>
-        <p>O IdleX é grátis e sem anúncios. Se ele está segurando suas contas enquanto você dorme, um Pix de qualquer valor vira café, e café vira atualização.</p>
+        <p>O IdleStack é grátis e sem anúncios. Se ele está segurando suas contas enquanto você dorme, um Pix de qualquer valor vira café, e café vira atualização.</p>
         <div class="pix-box">
           <img class="pix-qr" src="../assets/pix-qr.svg" width="164" height="164" alt="QR code do Pix (abra o app do banco e escaneie)" />
           <div>
@@ -154,7 +154,7 @@
           <legend>Alertas</legend>
           <label class="check"><input type="checkbox" name="alertsEnabled" id="settings-alerts" /> Avisar quando uma conta cair, travar ou ficar sem conexão (e quando voltar)</label>
           <label class="check"><input type="checkbox" name="alertsSound" id="settings-alerts-sound" /> Com som</label>
-          <p class="hint">Aviso do Windows, no máximo um por conta a cada 5 minutos. Nada é avisado com o IdleX pausado.</p>
+          <p class="hint">Aviso do Windows, no máximo um por conta a cada 5 minutos. Nada é avisado com o IdleStack pausado.</p>
         </fieldset>
         <fieldset class="settings-group" id="phone-group">
           <legend>📱 Avisos no celular (ntfy)</legend>
@@ -180,22 +180,22 @@
             <label class="check"><input type="checkbox" data-phone-event="up" /> voltou</label>
           </div>
           <label class="check"><input type="checkbox" id="phone-hide-names" /> Não mostrar o nome da conta (manda "Conta 3")</label>
-          <p class="hint">⚠ Quem souber o tópico pode ler os avisos: mantenha-o secreto. O aviso leva só o nome da conta e o evento (nunca endereço, cookie ou IP). No máximo 1 aviso por conta e evento a cada 5 minutos, 30 por hora, nada com o IdleX pausado.</p>
+          <p class="hint">⚠ Quem souber o tópico pode ler os avisos: mantenha-o secreto. O aviso leva só o nome da conta e o evento (nunca endereço, cookie ou IP). No máximo 1 aviso por conta e evento a cada 5 minutos, 30 por hora, nada com o IdleStack pausado.</p>
           <p class="hint" id="phone-status" role="status" aria-live="polite"></p>
         </fieldset>
         <fieldset class="settings-group">
           <legend>Extensões</legend>
           <label class="check"><input type="checkbox" name="extUpdates" id="settings-ext-updates" /> Verificar 1× por dia se as extensões da Chrome Web Store têm versão nova</label>
-          <p class="hint">Só consulta a loja se houver extensão da loja instalada, e nunca com o IdleX pausado. A consulta leva à clients2.google.com (Google) os IDs e as versões das extensões da loja instaladas. Nunca atualiza sozinho: a versão nova aparece em 🧩 Extensões para você revisar.</p>
+          <p class="hint">Só consulta a loja se houver extensão da loja instalada, e nunca com o IdleStack pausado. A consulta leva à clients2.google.com (Google) os IDs e as versões das extensões da loja instaladas. Nunca atualiza sozinho: a versão nova aparece em 🧩 Extensões para você revisar.</p>
         </fieldset>
         <fieldset class="settings-group">
-          <legend>Versão do IdleX</legend>
-          <label class="check"><input type="checkbox" name="appUpdates" id="settings-app-updates" /> Avisar quando houver versão nova do IdleX (consulta 1× por dia)</label>
-          <p class="hint">Um pedido sem cookies a api.github.com (página pública de versões do IdleX), nunca com o IdleX pausado. Só avisa: o download (do GitHub, conferido pelo SHA-256) só acontece se você clicar em "Atualizar agora", e a instalação só depois de você confirmar.</p>
+          <legend>Versão do IdleStack</legend>
+          <label class="check"><input type="checkbox" name="appUpdates" id="settings-app-updates" /> Avisar quando houver versão nova do IdleStack (consulta 1× por dia)</label>
+          <p class="hint">Um pedido sem cookies a api.github.com (página pública de versões do IdleStack), nunca com o IdleStack pausado. Só avisa: o download (do GitHub, conferido pelo SHA-256) só acontece se você clicar em "Atualizar agora", e a instalação só depois de você confirmar.</p>
         </fieldset>
         <fieldset class="settings-group">
           <legend>O que sai deste computador</legend>
-          <p class="hint">Além dos sites que você abre nas contas: a consulta de versão acima (se ligada) e o download do GitHub quando você clica em "Atualizar agora"; os avisos no celular (se ligados: só nome da conta e evento, para o servidor ntfy escolhido); a da loja de extensões (se ligada e houver extensão da loja); e, nas páginas de login do Google (accounts.google.com), o navegador se apresenta como "IdleX" — só esse cabeçalho muda, para o Google aceitar o login. Nada de telemetria.</p>
+          <p class="hint">Além dos sites que você abre nas contas: a consulta de versão acima (se ligada) e o download do GitHub quando você clica em "Atualizar agora"; os avisos no celular (se ligados: só nome da conta e evento, para o servidor ntfy escolhido); a da loja de extensões (se ligada e houver extensão da loja); e, nas páginas de login do Google (accounts.google.com), o navegador se apresenta como "IdleStack" — só esse cabeçalho muda, para o Google aceitar o login. Nada de telemetria.</p>
         </fieldset>
         <fieldset class="settings-group">
           <legend>Backup</legend>

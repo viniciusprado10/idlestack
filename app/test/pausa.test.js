@@ -266,17 +266,17 @@ describe('AccountManager.pause/resume', () => {
 
 describe('bandeja', () => {
   const config = { accounts: [acc(A), acc(B, { running: false })] };
-  it('pausado: tooltip "IdleX: pausado", contas ligadas aparecem como pausadas, item vira Retomar', () => {
+  it('pausado: tooltip "IdleStack: pausado", contas ligadas aparecem como pausadas, item vira Retomar', () => {
     const { tooltip, items } = trayMenuModel(config, {}, { paused: true });
     expect(tooltip).toBe(PAUSED_TOOLTIP);
-    expect(tooltip).toBe('IdleX: pausado');
+    expect(tooltip).toBe('IdleStack: pausado');
     expect(items.filter((i) => i.action === 'account').map((i) => i.label)).toEqual(['123: pausada', '223: desligada']);
     expect(items.find((i) => i.action === 'toggle-pause')).toMatchObject({ label: 'Retomar', enabled: true });
   });
 
   it('normal: item "Pausar tudo", só habilitado com conta ligada', () => {
     const { tooltip, items } = trayMenuModel(config, { [A]: { status: 'ok' } });
-    expect(tooltip).toBe('IdleX: 1 conta ligada');
+    expect(tooltip).toBe('IdleStack: 1 conta ligada');
     expect(items.find((i) => i.action === 'toggle-pause')).toMatchObject({ label: 'Pausar tudo', enabled: true });
     const off = trayMenuModel({ accounts: [acc(A, { running: false })] }, {}).items;
     expect(off.find((i) => i.action === 'toggle-pause').enabled).toBe(false);
@@ -285,7 +285,7 @@ describe('bandeja', () => {
   });
 
   it('helpers aceitam o estado de pausa', () => {
-    expect(trayTooltip(3, true)).toBe('IdleX: pausado');
+    expect(trayTooltip(3, true)).toBe('IdleStack: pausado');
     expect(accountStatusText(acc(A), { [A]: { status: 'ok' } }, true)).toBe('pausada');
     expect(accountStatusText(acc(A), { [A]: { status: 'ok' } })).toBe('online');
   });
@@ -346,6 +346,6 @@ describe('UI (pause-ui.js)', () => {
     expect(accountStatusKey(acc(A), status, true)).toBe('paused');
     expect(accountStatusKey(acc(A, { running: false }), status, true)).toBe('off');
     expect(accountStatusKey(acc(B), {}, false)).toBe('loading');
-    expect(PAUSE_NOTICE).toBe('IdleX pausado — clique em Retomar');
+    expect(PAUSE_NOTICE).toBe('IdleStack pausado — clique em Retomar');
   });
 });

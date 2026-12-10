@@ -1,15 +1,15 @@
-// Nome do app ao longo do tempo: "meu-deck" → "MultiDeck" → (nome provisório de poucas horas) → "IdleX". A pasta de dados (contas, sessões,
+// Nome do app ao longo do tempo: "meu-deck" → "MultiDeck" → (nome provisório de poucas horas) → "IdleX" → "IdleStack" (1.1.0). A pasta de dados (contas, sessões,
 // logins, extensões) fica em %APPDATA%\<nome>; na primeira abertura com o nome novo a pasta antiga é renomeada.
 // Sem import do Electron: testado em test/migrate.test.js.
 import fs from 'node:fs';
 import path from 'node:path';
 
 /** AppUserModelID do Windows (notificações, barra de tarefas); o instalador usa o mesmo valor como appId. */
-export const APP_USER_MODEL_ID = 'IdleX';
+export const APP_USER_MODEL_ID = 'IdleStack';
 
 /** Pastas de dados de nomes anteriores, da mais recente para a mais antiga. */
-// A 1ª é o nome provisório de poucas horas (rodada 7): pode existir em quem rodou o app naquele intervalo.
-export const LEGACY_DATA_DIRS = Object.freeze(['Multi Idle', 'MultiDeck', 'meu-deck']);
+// "Multi Idle" é o nome provisório de poucas horas (rodada 7): pode existir em quem rodou o app naquele intervalo.
+export const LEGACY_DATA_DIRS = Object.freeze(['IdleX', 'Multi Idle', 'MultiDeck', 'meu-deck']);
 
 /**
  * Pasta sem contas nem extensões (sem config.json, ou config.json válido com as duas listas vazias)? Uma pasta
@@ -30,7 +30,7 @@ export function isEmptyProfile(dir, fsImpl = fs) {
 /**
  * Auditoria rodada 8 (achado 5): a pasta antiga só é adotada se tiver um config.json com a forma que o config.js
  * grava (objeto com `version: 1` e a lista `accounts`). Pasta sem config, ilegível ou de outro programa com o
- * mesmo nome nunca vira a pasta de dados do IdleX.
+ * mesmo nome nunca vira a pasta de dados do IdleStack.
  */
 export function looksLikeAppProfile(dir, fsImpl = fs) {
   try {

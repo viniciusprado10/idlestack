@@ -54,11 +54,11 @@ function fakeFetch(routes) {
   return fn;
 }
 
-function releaseRoutes(exe, { shaText = `${sha(exe)}  dist/IdleX-Setup.exe\n`, digest = `sha256:${sha(exe)}`, size = exe.length } = {}) {
+function releaseRoutes(exe, { shaText = `${sha(exe)}  dist/IdleStack-Setup.exe\n`, digest = `sha256:${sha(exe)}`, size = exe.length } = {}) {
   const s = updateSources(V);
-  const cdn = 'https://release-assets.githubusercontent.com/x/IdleX-Setup.exe?sig=1';
+  const cdn = 'https://release-assets.githubusercontent.com/x/IdleStack-Setup.exe?sig=1';
   return {
-    [s.api]: { body: JSON.stringify({ tag_name: `v${V}`, assets: [{ name: 'IdleX-Setup.exe', size, digest }] }) },
+    [s.api]: { body: JSON.stringify({ tag_name: `v${V}`, assets: [{ name: 'IdleStack-Setup.exe', size, digest }] }) },
     [s.sha]: { body: shaText },
     [s.installer]: { status: 302, location: cdn },
     [cdn]: { body: exe },
@@ -77,7 +77,7 @@ describe('atualização com pergunta (S34)', () => {
     expect(strictVersion('1.0.2')).toBe('1.0.2');
     for (const bad of ['01.0.0', '1.0', '1.0.0-beta', 'v1.0.0', '1.0.0/../x', 1]) expect(() => strictVersion(bad)).toThrow();
     const s = updateSources('1.0.2');
-    expect(s.installer).toBe('https://github.com/viniciusprado10/idlex/releases/download/v1.0.2/IdleX-Setup.exe');
+    expect(s.installer).toBe('https://github.com/viniciusprado10/idlex/releases/download/v1.0.2/IdleStack-Setup.exe');
     expect(s.sha).toBe(`${s.installer}.sha256`);
     expect(s.api).toBe('https://api.github.com/repos/viniciusprado10/idlex/releases/tags/v1.0.2');
     expect(() => updateSources('1.0.2', { testServer: 'http://evil.test:1' })).toThrow();
@@ -95,12 +95,12 @@ describe('atualização com pergunta (S34)', () => {
 
   it('.sha256 e digest da API', () => {
     const h = 'a'.repeat(64);
-    expect(parseShaFile(`${h.toUpperCase()}  dist/IdleX-Setup.exe\n`)).toBe(h);
+    expect(parseShaFile(`${h.toUpperCase()}  dist/IdleStack-Setup.exe\n`)).toBe(h);
     expect(parseShaFile(h)).toBe(h);
     expect(() => parseShaFile(`${h}  outro.exe`)).toThrow();
     expect(() => parseShaFile('abc')).toThrow();
-    expect(parseReleaseAsset({ tag_name: 'v1.2.3', assets: [{ name: 'IdleX-Setup.exe', size: 5, digest: `sha256:${h}` }] }, V)).toEqual({ sha256: h, size: 5 });
-    expect(() => parseReleaseAsset({ tag_name: 'v1.2.3', assets: [{ name: 'IdleX-Setup.exe', size: 5 }] }, V)).toThrow(/SHA-256/);
+    expect(parseReleaseAsset({ tag_name: 'v1.2.3', assets: [{ name: 'IdleStack-Setup.exe', size: 5, digest: `sha256:${h}` }] }, V)).toEqual({ sha256: h, size: 5 });
+    expect(() => parseReleaseAsset({ tag_name: 'v1.2.3', assets: [{ name: 'IdleStack-Setup.exe', size: 5 }] }, V)).toThrow(/SHA-256/);
     expect(() => parseReleaseAsset({ tag_name: 'v1.2.4', assets: [] }, V)).toThrow();
   });
 
@@ -109,7 +109,7 @@ describe('atualização com pergunta (S34)', () => {
     const f = fakeFetch(releaseRoutes(exe));
     const { inst, dir, launched } = installer(f);
     expect(await inst.run(V)).toBe('installing');
-    expect(launched).toEqual([path.join(dir, 'IdleX-Setup.exe')]);
+    expect(launched).toEqual([path.join(dir, 'IdleStack-Setup.exe')]);
     expect(fs.readFileSync(launched[0])).toEqual(exe);
     expect(inst.info()).toMatchObject({ phase: 'launching', received: exe.length, total: exe.length });
   });
@@ -117,7 +117,7 @@ describe('atualização com pergunta (S34)', () => {
   it('hash que não bate, digest diferente do .sha256, tamanho e redirecionamento estranho → recusa e apaga', async () => {
     const exe = Buffer.from('instalador falso');
     const cases = [
-      [releaseRoutes(exe, { shaText: `${'b'.repeat(64)}  IdleX-Setup.exe`, digest: `sha256:${'b'.repeat(64)}` }), /não bate com o publicado/],
+      [releaseRoutes(exe, { shaText: `${'b'.repeat(64)}  IdleStack-Setup.exe`, digest: `sha256:${'b'.repeat(64)}` }), /não bate com o publicado/],
       [releaseRoutes(exe, { digest: `sha256:${'c'.repeat(64)}` }), /não batem/],
       [releaseRoutes(exe, { size: 400 * 1024 * 1024 }), /grande demais/],
       [releaseRoutes(exe, { size: 3 }), /grande demais/],
@@ -137,15 +137,15 @@ describe('atualização com pergunta (S34)', () => {
     const a = installer(fakeFetch(releaseRoutes(exe)), { confirm: async () => false });
     expect(await a.inst.run(V)).toBe('declined');
     expect(fs.existsSync(a.dir)).toBe(false);
-    const b = installer(fakeFetch(releaseRoutes(exe)), { confirm: async () => (fs.writeFileSync(path.join(b.dir, 'IdleX-Setup.exe'), 'trocado'), true) });
+    const b = installer(fakeFetch(releaseRoutes(exe)), { confirm: async () => (fs.writeFileSync(path.join(b.dir, 'IdleStack-Setup.exe'), 'trocado'), true) });
     expect(await b.inst.run(V)).toBe('error');
     expect(b.launched).toEqual([]);
   });
 
   it('executor: desacoplado com os argumentos fixos; IPC não aceita versão nem URL', () => {
     const calls = [];
-    spawnInstaller('C:/t/IdleX-Setup.exe', (...a) => (calls.push(a), { unref: () => calls.push('unref') }));
-    expect(calls[0]).toEqual(['C:/t/IdleX-Setup.exe', ['--updated', '/S', '--force-run'], { detached: true, stdio: 'ignore', windowsHide: false }]);
+    spawnInstaller('C:/t/IdleStack-Setup.exe', (...a) => (calls.push(a), { unref: () => calls.push('unref') }));
+    expect(calls[0]).toEqual(['C:/t/IdleStack-Setup.exe', ['--updated', '/S', '--force-run'], { detached: true, stdio: 'ignore', windowsHide: false }]);
     expect(calls[1]).toBe('unref');
     expect(validate('app:installUpdate', {})).toBeNull();
     expect(() => validate('app:installUpdate', { version: '9.9.9' })).toThrow();
@@ -165,10 +165,10 @@ describe('avisos no celular via ntfy (S36)', () => {
   });
 
   it('requisição: POST no tópico, cabeçalhos do ntfy, acento em RFC 2047, sem quebra de linha', () => {
-    const r = buildNtfyRequest({ server: 'https://ntfy.sh', topic: 'idlex-12345678', msg: { title: 'IdleX: São caiu', body: 'x', tags: 'warning', priority: 'high' } });
+    const r = buildNtfyRequest({ server: 'https://ntfy.sh', topic: 'idlex-12345678', msg: { title: 'IdleStack: São caiu', body: 'x', tags: 'warning', priority: 'high' } });
     expect(r.url).toBe('https://ntfy.sh/idlex-12345678');
     expect(r.headers).toMatchObject({ Tags: 'warning', Priority: 'high' });
-    expect(Buffer.from(r.headers.Title.slice(10, -2), 'base64').toString()).toBe('IdleX: São caiu');
+    expect(Buffer.from(r.headers.Title.slice(10, -2), 'base64').toString()).toBe('IdleStack: São caiu');
     expect(encodeHeader('a\r\nX-Evil: 1')).toBe('a  X-Evil: 1');
     expect(() => buildNtfyRequest({ server: 'http://x', topic: 'idlex-12345678', msg: {} })).toThrow();
   });
@@ -185,12 +185,12 @@ describe('avisos no celular via ntfy (S36)', () => {
     let paused = false;
     const n = new PhoneNotifier({ post: async (r) => (sent.push(r), 200), getConfig: () => cfg, isPaused: () => paused, now: () => now });
     expect(await n.notify([{ id: 'a', kind: 'down', status: 'crashed' }, { id: 'a', kind: 'up', status: 'ok' }])).toBe(1);
-    expect(sent[0].headers.Title).toBe('IdleX: Principal caiu');
+    expect(sent[0].headers.Title).toBe('IdleStack: Principal caiu');
     expect(JSON.stringify(sent[0])).not.toMatch(/https?:\/\/(?!ntfy\.sh)/);
     expect(await n.notify([{ id: 'a', kind: 'down', status: 'crashed' }])).toBe(0); // mesma conta/evento em 5 min
     cfg.phone.hideNames = true;
     expect(await n.notify([{ id: 'a', kind: 'down', status: 'frozen' }])).toBe(1);
-    expect(sent[1].headers.Title).toBe('IdleX: Conta 1 travou');
+    expect(sent[1].headers.Title).toBe('IdleStack: Conta 1 travou');
     now = 5 * 60_000;
     paused = true;
     expect(await n.notify([{ id: 'a', kind: 'down', status: 'crashed' }])).toBe(0);

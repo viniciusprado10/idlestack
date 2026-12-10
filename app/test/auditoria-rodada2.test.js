@@ -20,8 +20,8 @@ describe('M1 / S5: User-Agent limpo', () => {
     expect(cleanUserAgent(undefined)).toBe('');
   });
 
-  it('tira também o nome atual do app ("IdleX/1.0.0")', () => {
-    const ua = 'Mozilla/5.0 (Windows NT 10.0) AppleWebKit/537.36 (KHTML, like Gecko) IdleX/1.0.0 Chrome/140.0.0.0 Electron/45.6.2 Safari/537.36';
+  it('tira também o nome atual do app ("IdleStack/1.0.0")', () => {
+    const ua = 'Mozilla/5.0 (Windows NT 10.0) AppleWebKit/537.36 (KHTML, like Gecko) IdleStack/1.0.0 Chrome/140.0.0.0 Electron/45.6.2 Safari/537.36';
     expect(cleanUserAgent(ua)).toBe('Mozilla/5.0 (Windows NT 10.0) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36');
   });
 });

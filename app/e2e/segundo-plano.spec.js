@@ -145,7 +145,7 @@ test('minimizar e esconder na bandeja: rAF e setInterval seguem no ritmo normal;
   console.log(`[medição] normal: rAF ${normal.raf.toFixed(1)}/s, setInterval ${normal.tick.toFixed(1)}/s`);
   expect(normal.raf).toBeGreaterThan(30);
   expect((await bg(app)).power).toBe(true); // prevent-app-suspension com contas ligadas
-  expect((await bg(app)).tray).toEqual({ tooltip: 'IdleX: 2 contas ligadas' });
+  expect((await bg(app)).tray).toEqual({ tooltip: 'IdleStack: 2 contas ligadas' });
 
   // ---- minimizada
   await mainWin(app, (w) => w.minimize());
@@ -219,7 +219,7 @@ test('--hidden: a janela não aparece, as contas já sobem estacionadas e rodam;
   const id = (await first.win.evaluate((u) => window.deck.addAccount('Contador', u), `${base}h`)).id;
   await acceptDialogs(first.app); // B4 (rodada 5): ligar o início com o Windows pede confirmação nativa
   await first.win.evaluate(() => window.deck.updateSettings({ startWithWindows: true }));
-  expect(await first.app.evaluate(() => globalThis.__multideckLoginItem)).toEqual({ openAtLogin: true, args: ['--hidden'], name: 'IdleX' });
+  expect(await first.app.evaluate(() => globalThis.__multideckLoginItem)).toEqual({ openAtLogin: true, args: ['--hidden'], name: 'IdleStack' });
   await first.app.close();
 
   const { app, win } = await launch(first.userData, ['--hidden']);
@@ -249,7 +249,7 @@ test('Configurações (⚙): fechar no X e iniciar com o Windows', async () => {
   await win.click('#settings-submit');
   await expect(win.locator('#dlg-settings')).toBeHidden();
   expect((await getState(win)).config).toMatchObject({ closeBehavior: 'tray', startWithWindows: true });
-  expect(await app.evaluate(() => globalThis.__multideckLoginItem)).toEqual({ openAtLogin: true, args: ['--hidden'], name: 'IdleX' });
+  expect(await app.evaluate(() => globalThis.__multideckLoginItem)).toEqual({ openAtLogin: true, args: ['--hidden'], name: 'IdleStack' });
   await expect(win.evaluate(() => window.deck.updateSettings({ closeBehavior: 'sumir' }))).rejects.toThrow(/fechar inválida/);
   await app.close();
 });

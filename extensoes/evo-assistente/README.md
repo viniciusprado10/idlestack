@@ -1,7 +1,7 @@
 # Evo Assistente
 
 Extensão Chrome (Manifest V3) para o **Evolution Idle World** (https://evolutionidleworld.com.br/). Roda no
-IdleX e no Chrome. Código original do projeto, sem tabelas, arte ou código do jogo.
+IdleStack e no Chrome. Código original do projeto, sem tabelas, arte ou código do jogo.
 
 ## Aviso sobre os termos do jogo (leia antes)
 
@@ -46,9 +46,9 @@ O jogo não publica as tabelas para extensões, e copiá-las não é permitido. 
 - **Atributos**: se o jogo informar, a extensão usa. Senão, a aba Caçadas mostra "Atributos desconhecidos":
   veja o atributo no jogo e marque Vaccine, Data ou Virus. Fica guardado só neste navegador.
 
-## Instalar no IdleX
+## Instalar no IdleStack
 
-1. No IdleX, botão **Extensões** → **Pasta…** → escolha a pasta `extensoes/evo-assistente`.
+1. No IdleStack, botão **Extensões** → **Pasta…** → escolha a pasta `extensoes/evo-assistente`.
 2. Revise o relatório: permissões `storage` e o site do jogo; aviso de "world: MAIN" (esperado: é assim que a
    extensão observa o socket do jogo). Instale.
 3. Ligue a extensão **só nas contas** do Evolution Idle World onde quiser usá-la. A página da conta recarrega.
@@ -94,6 +94,6 @@ Cada elemento aplica um debuff, e a CHANCE dele é ×1,5 contra o elemento que e
 vence (Fogo > Gelo > Água > Fogo; Vento > Planta > Terra > Vento; Elétrico > Aço > Luz > Trevas > Elétrico).
 O painel mostra isso assim, sem inventar multiplicador de dano.
 
-Tudo fica só no cache local da extensão (`chrome.storage.local`, chave `evoWiki`, por conta no IdleX). Os pedidos
+Tudo fica só no cache local da extensão (`chrome.storage.local`, chave `evoWiki`, por conta no IdleStack). Os pedidos
 são GET simples, sem cookies, sem seguir redirecionamentos e com limite de tamanho (`src/wiki.js`, o único ponto de
 rede da extensão). Se a wiki estiver fora do ar, o painel continua funcionando e ainda dá para marcar o atributo à mão.

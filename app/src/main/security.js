@@ -229,7 +229,7 @@ export function isPopupNavigationAllowed(openerUrl, url) {
 /** S5: tira do User-Agent os tokens que identificam o app e o Electron. */
 export function cleanUserAgent(ua) {
   return String(ua || '')
-    .replace(/\s(meu-deck|multi[- ]?deck|multi[- ]?idle|idlex|Electron)\/\S+/gi, '')
+    .replace(/\s(meu-deck|multi[- ]?deck|multi[- ]?idle|idlex|idle-?stack|Electron)\/\S+/gi, '')
     .replace(/\s{2,}/g, ' ')
     .trim();
 }
@@ -298,7 +298,7 @@ export function popupTitle(url, accountName) {
 export const GOOGLE_LOGIN_URLS = ['https://accounts.google.com/*'];
 
 export function googleLoginUserAgent(ua) {
-  return `${cleanUserAgent(ua)} IdleX/1.0`;
+  return `${cleanUserAgent(ua)} IdleStack/1.0`;
 }
 
 export function useGoogleLoginUserAgent(ses) {

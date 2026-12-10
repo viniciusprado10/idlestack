@@ -1,4 +1,4 @@
-// Aviso de versão nova do IdleX (auditoria rodada 8, achado 4; S34 em docs/SEGURANCA.md).
+// Aviso de versão nova do IdleStack (auditoria rodada 8, achado 4; S34 em docs/SEGURANCA.md).
 // - Opcional (padrão ligado, desligável no ⚙), no máximo 1×/dia, nunca durante "Pausar tudo".
 // - Um único GET para a API pública de releases do próprio repositório; sessão em memória (sem cookies, sem
 //   cache gravado), sem seguir redirecionamento, 15 s e 256 KB no máximo. Nada é enviado além do GET.

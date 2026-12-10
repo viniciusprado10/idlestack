@@ -146,7 +146,7 @@ dialog .field-hint { margin: 4px 0 10px; }
 dialog .field-error { margin: -6px 0 10px; font-size: 12px; }
 dialog input[aria-invalid="true"] { border-color: var(--bad); }
 
-/* ---- identidade IdleX */
+/* ---- identidade IdleStack */
 .toolbar { background: linear-gradient(180deg, #161a28, var(--panel)); box-shadow: 0 1px 0 rgb(255 255 255 / .03) inset; }
 .brand { display: inline-flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 500; letter-spacing: .01em; margin-right: 4px; }
 .brand b { font-weight: 800; background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; }

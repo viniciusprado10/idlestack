@@ -46,7 +46,7 @@ export function defaults() {
     accounts: [],
     extensions: [], // extensões instaladas; cada uma começa desligada em todas as contas
     extensionUpdates: { check: true, lastCheck: null }, // loja: verificação 1×/dia (nunca instala sozinho)
-    appUpdates: { check: true, lastCheck: null }, // rodada 8: aviso de versão nova do IdleX (1×/dia, só avisa)
+    appUpdates: { check: true, lastCheck: null }, // rodada 8: aviso de versão nova do IdleStack (1×/dia, só avisa)
     pendingDeletes: [], // contas removidas cuja pasta Partitions/acct-<id> será apagada no próximo início
   };
 }

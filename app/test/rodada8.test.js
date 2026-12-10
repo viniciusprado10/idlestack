@@ -44,11 +44,11 @@ describe('achado 1: fuses (S19)', () => {
 
 describe('achado 9: linha de comando do app empacotado', () => {
   it('só --hidden e --updated (do instalador NSIS)', () => {
-    expect(rejectedPackagedArgs(['C:\\IdleX\\IdleX.exe'])).toEqual([]);
-    expect(rejectedPackagedArgs(['IdleX.exe', '--hidden'])).toEqual([]);
-    expect(rejectedPackagedArgs(['IdleX.exe', '--updated'])).toEqual([]);
+    expect(rejectedPackagedArgs(['C:\\IdleStack\\IdleStack.exe'])).toEqual([]);
+    expect(rejectedPackagedArgs(['IdleStack.exe', '--hidden'])).toEqual([]);
+    expect(rejectedPackagedArgs(['IdleStack.exe', '--updated'])).toEqual([]);
     for (const bad of ['--user-data-dir=C:\\x', '--proxy-server=1.2.3.4:80', '-remote-debugging-port=9222', '/load-extension=C:\\x', '--hidden=1', '--HIDDEN', 'https://x.test', '--allow-file-access-from-files'])
-      expect(rejectedPackagedArgs(['IdleX.exe', '--hidden', bad])).toEqual([bad]);
+      expect(rejectedPackagedArgs(['IdleStack.exe', '--hidden', bad])).toEqual([bad]);
     expect(rejectedPackagedArgs(null)).toEqual([]);
   });
 });
