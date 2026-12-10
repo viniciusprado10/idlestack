@@ -241,3 +241,10 @@ dialog fieldset.settings-group { border-top: 1px solid var(--line, #2a2f3a); pad
 .sidebar-foot button:hover { color: var(--text); background: var(--panel-2); }
 #btn-coffee:hover { color: var(--accent); }
 .pix-key code { user-select: all; font-size: 14px; color: var(--text); }
+/* rodada 9: atualização com progresso, Pix com QR, avisos no celular */
+.update-note { display: inline-flex; align-items: center; gap: 6px; }
+.update-note progress { width: 90px; height: 8px; }
+.pix-box { display: flex; gap: 14px; align-items: center; }
+.pix-qr { background: #fff; padding: 6px; border-radius: 6px; flex: none; image-rendering: pixelated; }
+.phone-steps { margin: 4px 0 6px 18px; padding: 0; }
+.phone-events { display: flex; flex-wrap: wrap; gap: 2px 12px; }

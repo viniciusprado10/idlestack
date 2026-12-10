@@ -43,7 +43,9 @@ Base: inventário de 53 funcionalidades comuns em decks multi-conta — 13 essen
 - [ ] Backup/exportação cifrada com senha (S10) — dev-core
 - [x] Instalador com fuses conferidos no executável (S19) e downloads negados por padrão (S15) — rodada 8; [ ] sem regra de firewall (S20, revisão do manifesto) — dev-core
 - [x] Aviso de versão nova (S34), endereço confiável na célula/popups (S35), confirmação nativa de acesso perigoso, linha de comando travada no app empacotado — rodada 8 (auditoria)
-- [ ] Assinatura de código (Authenticode) do instalador (S23) — usuário + mestre
+- [x] Atualização com pergunta: "Atualizar agora" baixa do GitHub, confere .sha256 + digest da API e instala com /S após caixa nativa (S34) — rodada 9
+- [x] Avisos no celular via ntfy (S36), QR code e Pix copia e cola no "Me paga um café?" — rodada 9
+- [ ] Assinatura de código (Authenticode) do instalador (S23; ponto pronto em `verifyInstallerSignature`) — usuário + mestre
 
 ## Fase 3 — Recursos avançados (todos opcionais, desligados por padrão)
 

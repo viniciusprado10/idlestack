@@ -1,5 +1,6 @@
 // Configuração persistente: schema, saneamento e gravação atômica com backup.
 // Módulo puro (só node:fs), testável sem Electron.
+import { defaultPhone, sanitizePhone } from './notify-ntfy.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -39,6 +40,7 @@ export function defaults() {
     closeBehavior: 'ask', // fechar no X: 'ask' | 'tray' | 'quit'
     defaultMemLimitMB: null, // limite de RAM herdado pelas contas novas (null = sem limite)
     alerts: { enabled: true, sound: false }, // rodada 6: avisos do Windows quando uma conta cai e quando volta
+    phone: defaultPhone(), // rodada 9: avisos no celular via ntfy (desligado; notify-ntfy.js)
     window: { x: null, y: null, width: 1280, height: 800, maximized: false }, // x/y null = centralizada
     groups: [],
     accounts: [],
@@ -236,6 +238,7 @@ export function sanitizeConfig(raw) {
       enabled: raw.alerts?.enabled !== false,
       sound: raw.alerts?.sound === true,
     },
+    phone: sanitizePhone(raw.phone),
     window: {
       x: coord(win.x),
       y: coord(win.y),

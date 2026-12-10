@@ -36,6 +36,35 @@ const RULES = [
     allow: ['main/extensions/'],
     except: { 'main/main.js': /^ {4}fetchImpl: sessionFetcher\(net, session\.fromPartition\(UPDATE_PARTITION\)\),$/ },
   },
+  // S34 (rodada 9): "Atualizar agora" — hosts de assets e execução de processo só em app-download.js; a única
+  // chamada do executor fica no main.js, depois do retorno do executor falso de DEV
+  { id: 'S34', re: /githubusercontent/, msg: 'host de assets do GitHub fora de app-download.js', allow: ['main/app-download.js'] },
+  {
+    id: 'S34',
+    re: /\bchild_process\b|\bspawnSync\(|\bspawn\(|\bexecFile(Sync)?\(|\bexecSync\(|\bfork\(|shell\.openPath\(|spawnInstaller\(/,
+    code: true,
+    msg: 'execução de processo fora de app-download.js',
+    allow: ['main/app-download.js'],
+    except: { 'main/main.js': /^ {6}app\.once\('quit', \(\) => spawnInstaller\(file\)\); \/\/ depois de as contas fecharem e o config gravar$/ },
+  },
+  // S36 (rodada 9): avisos no celular — destino padrão citado só em notify-ntfy.js e nos textos da UI; o POST só
+  // pela sessão em memória numa linha exata do main.js
+  { id: 'S36', re: /ntfy\.sh/, msg: 'servidor ntfy citado fora de notify-ntfy.js', allow: ['main/notify-ntfy.js', 'renderer/'] },
+  {
+    id: 'S36',
+    re: /ntfyPoster\(/,
+    code: true,
+    msg: 'rede do ntfy fora da linha permitida',
+    except: { 'main/main.js': /^ {4}post: ntfyPoster\(net, session\.fromPartition\(NTFY_PARTITION\)\),$/ },
+  },
+  // servidores falsos dos e2e (rodada 9): variáveis lidas só nas duas linhas guardadas por DEV do main.js
+  {
+    id: 'S18',
+    re: /IDLEX_E2E_(UPDATE|NTFY)_SERVER/,
+    code: true,
+    msg: 'servidor de teste fora da guarda DEV',
+    except: { 'main/main.js': /^const (UPDATE|NTFY)_TEST_SERVER = DEV \? \(process\.env\.IDLEX_E2E_(UPDATE|NTFY)_SERVER \?\? null\) : null;$/ },
+  },
   // S27: extensão sempre sem acesso a file:// e nunca na sessão padrão
   { id: 'S27', re: /allowFileAccess:\s*true|defaultSession\.extensions/, msg: 'extensão com acesso a arquivos ou na sessão padrão' },
   // B5 (auditoria rodada 4): outras formas de rede própria e a sessão padrão disfarçada
@@ -92,7 +121,8 @@ const RULES = [
   { id: 'S18', re: /^(?!.*DEBUG_SWITCHES).*(remote-debugging-port['"]\s*,|appendSwitch\(\s*['"](remote-debugging|inspect)|inspect-brk)/, msg: 'porta de depuração (a lista DEBUG_SWITCHES do main é a que BLOQUEIA)' },
   { id: 'S22', re: /\beval\(|new Function\(|innerHTML\s*=|insertAdjacentHTML/, msg: 'execução/injeção de HTML ou código' },
   // única exceção: download da Chrome Web Store por ação do usuário (S26), com destinos fixos e testados
-  { id: 'S1', re: /\bfetch\(|net\.request|https?\.request\(|new WebSocket\(/, msg: 'rede própria do app', allow: ['main/extensions/download.js'] },
+  // rodada 9: e o POST dos avisos no celular (S36), só em notify-ntfy.js (ver o bloco no fim)
+  { id: 'S1', re: /\bfetch\(|net\.request|https?\.request\(|new WebSocket\(/, msg: 'rede própria do app', allow: ['main/extensions/download.js', 'main/notify-ntfy.js'] },
 ];
 
 function walk(dir) {
@@ -171,9 +201,32 @@ export function checkSources(files) {
     if (!/^if \(\n {2}!DEV &&\n {2}\(DEBUG_SWITCHES\.some/m.test(text)) problems.push(`S18 ${rel}: a recusa de depuração precisa valer com !DEV`);
     // S34: a sessão da verificação de versão é em memória (nunca persist:) e só ela recebe o sessionFetcher
     if (!/^const UPDATE_PARTITION = 'idlex-update';$/m.test(text)) problems.push(`S34 ${rel}: UPDATE_PARTITION precisa ser 'idlex-update' (sessão em memória)`);
+    // S36: sessão própria em memória para o ntfy
+    if (!/^const NTFY_PARTITION = 'idlex-ntfy';$/m.test(text)) problems.push(`S36 ${rel}: NTFY_PARTITION precisa ser 'idlex-ntfy' (sessão em memória)`);
+    // S34 (rodada 9): o instalador só roda fora de DEV, depois que o app sai
+    if (!/ {6}if \(DEV\) \{\n {8}updateTestLog\.push\([^\n]*\n {8}return;\n {6}\}\n {6}app\.once\('quit', \(\) => spawnInstaller\(file\)\);/.test(text)) {
+      problems.push(`S34 ${rel}: spawnInstaller só depois do retorno do executor falso de DEV`);
+    }
     if (/\b(DEV|QUIET_E2E|RELEASE)\s*=[^=]/.test(text.replace(/^const (DEV|QUIET_E2E) = .*$/gm, ''))) {
       problems.push(`S18 ${rel}: DEV/QUIET_E2E/RELEASE redefinidos`);
     }
+  }
+  // S36: um único net.request em notify-ntfy.js, POST sem cookies e sem seguir redirecionamento
+  {
+    const rel = 'main/notify-ntfy.js';
+    const text = codeText(byRel.get(rel) ?? '');
+    const reqs = text.match(/net\.request\(/g) ?? [];
+    const ok = /net\.request\(\{ url, method: 'POST', session: ses, credentials: 'omit', useSessionCookies: false, redirect: 'error', cache: 'no-store' \}\)/.test(text);
+    if (reqs.length !== 1 || !ok) problems.push(`S36 ${rel}: um único net.request POST com credentials 'omit', useSessionCookies false e redirect 'error'`);
+  }
+  // S34 (rodada 9): o download não segue redirecionamento sozinho (cada destino passa por isAllowedAssetUrl)
+  {
+    const rel = 'main/app-download.js';
+    const text = codeText(byRel.get(rel) ?? '');
+    const calls = text.match(/fetchImpl\(/g) ?? [];
+    const manual = text.match(/fetchImpl\(current, \{ method: 'GET', credentials: 'omit', redirect: 'manual', cache: 'no-store', signal \}\)/g) ?? [];
+    if (calls.length !== 1 || manual.length !== 1) problems.push(`S34 ${rel}: um único fetchImpl, GET sem cookies e redirect 'manual'`);
+    if (!/isAllowedAssetUrl\(current, src\)/.test(text)) problems.push(`S34 ${rel}: todo destino passa por isAllowedAssetUrl`);
   }
   {
     const rel = 'main/build-flags.js';

@@ -44,6 +44,13 @@ contextBridge.exposeInMainWorld('deck', {
   openFeedback: () => call('app:openFeedback'),
   copyPix: () => call('app:copyPix'), // → a chave copiada
   openRelease: () => call('app:openRelease'), // página fixa da versão nova (links.js)
+  // rodada 9: baixa a versão que o main achou, confere e pergunta na caixa nativa (progresso vem no estado)
+  installUpdate: () => call('app:installUpdate'),
+  copyPixCode: () => call('app:copyPixCode'), // Pix copia e cola (texto fixo no main)
+  // rodada 9: avisos no celular (ntfy)
+  newNtfyTopic: () => call('ntfy:newTopic'), // → 'idlex-…'
+  copyNtfyTopic: (topic) => call('ntfy:copyTopic', { topic }),
+  testNtfy: (server, topic) => call('ntfy:test', { server, topic }),
   // extensões (fase 3). source: 'store' (input = link/ID) | 'file' | 'folder' (o main abre o diálogo nativo)
   analyzeExtension: (source, input) => call('extensions:analyze', source === 'store' ? { source, input } : { source }),
   // autoUpdate (só pasta): reinstalar sozinha quando a pasta mudar; desligado se não vier true

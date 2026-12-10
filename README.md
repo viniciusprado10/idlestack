@@ -105,16 +105,24 @@ para `extensoes/evo-assistente`. Detalhes, limites e o aviso sobre os termos do 
 - **Não precisa confiar na minha palavra**: o código é aberto. Copie o link deste repositório numa IA (ChatGPT,
   Claude, Gemini…) e peça, por exemplo: *"Audite este repositório: o app envia algum dado do usuário (cookies,
   senhas, logins, histórico) para algum servidor? Liste todo o código que faz acesso à rede."* Ou procure você mesmo:
-  a rede própria do app passa só por `app/src/main/extensions/download.js` (Chrome Web Store) e
-  `app/src/main/app-update.js` (aviso de versão nova); o `npm run check:security` recusa rede em qualquer outro lugar.
+  a rede própria do app passa só por `app/src/main/extensions/download.js` (Chrome Web Store),
+  `app/src/main/app-update.js` e `app/src/main/app-download.js` (versão nova) e `app/src/main/notify-ntfy.js`
+  (avisos no celular, se você ligar); o `npm run check:security` recusa rede em qualquer outro lugar.
 
 ## Segurança e privacidade
 
 - **Sem telemetria**, sem analytics, sem anúncios, sem ID de máquina. O app não tem servidor.
 - **O que sai daqui** além dos sites que você abre nas contas (tudo desligável no ⚙, nada com o IdleX pausado):
   - **Versão nova do IdleX** (ligado por padrão): 1× por dia, um `GET` sem cookies para
-    `api.github.com/repos/viniciusprado10/idlex/releases/latest`. Só avisa "Nova versão X disponível"; o botão abre
-    a página de releases do GitHub no seu navegador. Nada é baixado nem instalado sozinho.
+    `api.github.com/repos/viniciusprado10/idlex/releases/latest`. Avisa "IdleX X disponível" com **Atualizar
+    agora**, **Depois** e **Ver novidades** (página de releases no seu navegador). Nada é baixado nem instalado
+    sozinho: só com o clique em "Atualizar agora" o IdleX baixa do GitHub (sem cookies; só `github.com` e os
+    servidores de arquivos do GitHub, `*.githubusercontent.com` de assets) o `IdleX-Setup.exe` e o `.sha256`,
+    consulta o SHA-256 do arquivo na API da release, e só segue se os dois baterem com o arquivo baixado. Aí uma
+    caixa do Windows pergunta "Fechar o IdleX e instalar a versão X?"; sim → o IdleX fecha as contas normalmente,
+    instala em silêncio e abre de novo; não → o arquivo é apagado.
+  - **Avisos no celular** (desligado por padrão): se você ligar, quando uma conta cai/trava/volta sai um aviso curto
+    para o servidor ntfy escolhido (padrão `ntfy.sh`) com **só o nome da conta e o evento** (ver abaixo).
   - **Extensões da loja**: baixar uma extensão quando você pede e, se ligado e houver extensão da loja instalada,
     consultar 1× por dia se há versão nova — essa consulta leva para `clients2.google.com` (Google) os **IDs e as
     versões** das suas extensões da loja.
@@ -126,13 +134,31 @@ para `extensoes/evo-assistente`. Detalhes, limites e o aviso sobre os termos do 
   regrava. Voltar para a 1.0.0 depois de abrir a 1.0.1 perde os logins (a 1.0.0 não lê cookies cifrados).
 - Fuses do Electron conferidos no executável a cada build (`scripts/dist.js`): sem `RunAsNode`, `NODE_OPTIONS` e
   inspetor; integridade do `app.asar` validada; `file://` sem privilégios extras. O app instalado recusa qualquer
-  argumento de linha de comando além de `--hidden` (início com o Windows).
+  argumento de linha de comando além de `--hidden` (início com o Windows) e `--updated` (reaberto pelo instalador).
 - Downloads das páginas das contas são bloqueados (aviso "download bloqueado" na célula).
 - Cada célula mostra o endereço atual da conta, vindo do app e não da página: 🔒 = https, ⚠ = sem https. Popups de
   login têm o título fixo "endereço — conta".
 - O app distribuído recusa porta de depuração e inspetor do Node; os jogos não veem que estão num app Electron.
 - Requisitos e testes de segurança em [docs/SEGURANCA.md](docs/SEGURANCA.md); arquitetura em
   [docs/ARQUITETURA.md](docs/ARQUITETURA.md).
+
+## Avisos no celular (ntfy)
+
+O IdleX pode mandar para o celular os mesmos avisos do Windows (conta caiu, travou, ficou sem conexão, parou de
+tentar, voltou), pelo app gratuito e de código aberto [ntfy](https://ntfy.sh). Em ⚙ Configurações →
+**📱 Avisos no celular (ntfy)**:
+
+1. Instale o app **ntfy** no celular (Android: Google Play ou F-Droid; iPhone: App Store).
+2. No app, toque em **+** (Assinar tópico).
+3. No IdleX, clique em **Gerar tópico secreto** e em **Copiar tópico**; cole no app ntfy e assine.
+4. Clique em **Enviar teste**: o aviso deve chegar no celular. Marque a caixa de ligar e clique em **Salvar**.
+
+- **Quem souber o tópico pode ler os avisos**: mantenha-o secreto (o gerado tem 20 caracteres aleatórios). O tópico
+  não vai para o backup.
+- O aviso leva **só o nome da conta e o evento** — nunca endereço, cookie ou IP. Para nem o nome sair, marque
+  "Não mostrar o nome da conta" (vira "Conta 3").
+- No máximo 1 aviso por conta e evento a cada 5 minutos e 30 por hora; nada com o IdleX pausado. Dá para usar um
+  servidor ntfy próprio (só `https://`).
 
 ## O que o IdleX NÃO protege
 
@@ -146,7 +172,7 @@ para `extensoes/evo-assistente`. Detalhes, limites e o aviso sobre os termos do 
 - **Sites falsos**: o IdleX não tem lista de sites maliciosos. Antes de digitar uma senha, confira o endereço na
   barra da célula (🔒 e o host certo) ou no título do popup.
 - **Electron desatualizado**: as correções de segurança do Chromium chegam com versões novas do IdleX. Quando
-  aparecer "Nova versão disponível", atualize.
+  aparecer "IdleX X disponível", clique em "Atualizar agora".
 
 ## Aviso
 
@@ -158,7 +184,12 @@ empresa de jogos; os nomes de jogos citados pertencem aos seus donos.
 
 Se o IdleX te ajuda, você pode apoiar o desenvolvimento com um Pix de qualquer valor:
 
+<img src="docs/img/pix-qr.png" alt="QR code do Pix" width="200" />
+
 - **Chave Pix (CNPJ)**: `54146155000160`
+- **Pix copia e cola**:
+  `00020126360014br.gov.bcb.pix0114541461550001605204000053039865802BR5923VINICIUS A S PRADO LTDA6010UBERLANDIA62070503***630471FE`
+- Recebedor: VINICIUS AUGUSTO SOUZA PRADO LTDA · Uberlândia/MG
 
 A chave é da empresa do autor (serviços de TI). Doação é voluntária e não dá acesso a nada extra: o app é e continua
 gratuito.

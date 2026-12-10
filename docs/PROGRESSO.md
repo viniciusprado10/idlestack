@@ -1,5 +1,30 @@
 # Progresso — quadro do agente mestre
 
+## Rodada 9 — 2026-12-10 (atualização com pergunta, avisos no celular, Pix com QR)
+
+**Feito**
+1. **Atualizar agora** (S34 ampliada, `src/main/app-download.js`): aviso "IdleX X disponível" com Atualizar agora /
+   Depois / Ver novidades e barra de progresso. O main baixa só de `github.com/…/releases/download/vX.Y.Z/`
+   (versão do próprio main, semver estrito), redirecionamento só para `release-assets.githubusercontent.com` /
+   `objects.githubusercontent.com`, sessão em memória sem cookies, 300 MB, tempo limitado; SHA-256 precisa bater
+   com o `.sha256` **e** com o `digest` do asset na API (obrigatório; sem ele, recusa e o usuário usa "Ver
+   novidades"); confere de novo antes de abrir. Caixa nativa "Fechar o IdleX e instalar a versão X?" → instalador
+   com `--updated /S --force-run` no evento `quit` (depois de contas e config); não → apaga. Authenticode: TODO em
+   `verifyInstallerSignature`. Em DEV: executor falso e servidor falso por `IDLEX_E2E_UPDATE_SERVER`.
+2. **Avisos no celular via ntfy** (S36, `src/main/notify-ntfy.js`): seção no ⚙ com tutorial, gerar/copiar tópico
+   secreto, servidor próprio https, eventos escolhíveis, "não mostrar o nome", Enviar teste. POST com
+   Title/Tags/Priority, sessão `idlex-ntfy` sem cookies, `redirect: 'error'`, 10 s, 1/conta/evento a cada 5 min e
+   30/h, nada na pausa. Integrado ao `AlertTracker` (o flush agora devolve os eventos um a um); funciona mesmo com o
+   aviso do Windows desligado.
+3. **Pix**: QR (`src/assets/pix-qr.svg`, cópia do `site/`) e "Copiar código" (`app:copyPixCode`, constante
+   `PIX_COPIA_E_COLA` em `links.js`) no "☕ Me paga um café?"; README com a imagem e o copia e cola.
+4. `check-security`: exceções estreitas (execução de processo e `githubusercontent` só em `app-download.js`,
+   `spawnInstaller` numa linha exata depois do retorno de DEV, `net.request` POST único em `notify-ntfy.js`,
+   `ntfyPoster` numa linha do `main.js`, partição `idlex-ntfy`, variáveis de teste só com DEV).
+
+**Testes**: `test/rodada9.test.js` (13) e `e2e/rodada9.spec.js` (servidor falso: aviso, hash errado recusado,
+download conferido + executor falso, ntfy Enviar teste). Números na tabela abaixo.
+
 ## Rodada 8 — 2026-12-10 (auditoria de segurança independente + correções, versão 1.0.1)
 
 **Achados e correções** (todos com teste; ver S19, S21, S23, S28, S30, S34, S35 em [SEGURANCA](SEGURANCA.md))

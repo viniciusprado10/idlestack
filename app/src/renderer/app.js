@@ -635,11 +635,40 @@ function renderToolbar() {
   if (groupName) parts.push(`grade: ${groupName}`);
   $('#summary').textContent = parts.join(' · ');
   // rodada 8: versão nova do IdleX (o main só manda o número; o botão abre a página fixa das releases)
-  const newer = typeof state.appUpdate?.available === 'string' ? state.appUpdate.available : null;
-  setHidden($('#update-note'), !newer);
-  setText($('#update-text'), newer ? `Nova versão ${newer} disponível` : '');
+  paintUpdate();
   paintOptimizeAll();
   paintPause(running.length);
+}
+
+// ---- versão nova (rodada 8) e "Atualizar agora" (rodada 9): o main manda só o número e o progresso
+let updateDismissed = null; // "Depois": esconde esta versão até o IdleX abrir de novo
+
+/** Texto/estado do aviso a partir de state.appUpdate ({ available, install: { phase, received, total, error } }). */
+function updateView(info, dismissed) {
+  const newer = typeof info?.available === 'string' ? info.available : null;
+  const inst = info?.install ?? {};
+  const busy = ['downloading', 'verifying', 'confirm', 'launching'].includes(inst.phase);
+  if (!newer || (dismissed === newer && !busy && inst.phase !== 'error')) return { hidden: true };
+  const pct = inst.total > 0 ? Math.min(100, Math.floor((inst.received / inst.total) * 100)) : 0;
+  const text = {
+    downloading: `Baixando IdleX ${newer}… ${pct}%`,
+    verifying: `Conferindo IdleX ${newer}…`,
+    confirm: `IdleX ${newer} pronto: confirme na caixa do Windows`,
+    launching: `Instalando IdleX ${newer}…`,
+    error: `Atualização falhou: ${inst.error ?? 'erro'}`,
+  }[inst.phase] ?? `IdleX ${newer} disponível`;
+  return { hidden: false, text, busy, progress: inst.phase === 'downloading' ? pct : null };
+}
+
+function paintUpdate() {
+  const v = updateView(state.appUpdate, updateDismissed);
+  setHidden($('#update-note'), v.hidden);
+  if (v.hidden) return;
+  setText($('#update-text'), v.text);
+  setHidden($('#update-progress'), v.progress === null);
+  if (v.progress !== null) $('#update-progress').value = v.progress;
+  $('#btn-update-now').disabled = v.busy;
+  setHidden($('#btn-update-later'), v.busy);
 }
 
 // ---- recursos (RAM/CPU) e "Otimizar todas"
@@ -986,6 +1015,7 @@ function openSettingsDialog() {
   $('#settings-ext-updates').checked = cfg().extensionUpdates?.check !== false;
   $('#settings-app-updates').checked = cfg().appUpdates?.check !== false;
   fillAlertFields();
+  fillPhoneFields();
   $('#settings-backup-status').hidden = true;
   showDialog(dlgSettings);
   $('#settings-close').focus();
@@ -1000,6 +1030,56 @@ $('#settings-alerts').addEventListener('change', () => {
   $('#settings-alerts-sound').disabled = !$('#settings-alerts').checked;
 });
 
+// rodada 9: avisos no celular (ntfy)
+const phoneEventBoxes = () => [...document.querySelectorAll('[data-phone-event]')];
+function phoneStatus(text) {
+  setText($('#phone-status'), text);
+}
+function fillPhoneFields() {
+  const p = cfg().phone ?? {};
+  $('#phone-enabled').checked = p.enabled === true;
+  $('#phone-topic').value = typeof p.topic === 'string' ? p.topic : '';
+  $('#phone-server').value = typeof p.server === 'string' ? p.server : 'https://ntfy.sh';
+  $('#phone-hide-names').checked = p.hideNames === true;
+  for (const b of phoneEventBoxes()) b.checked = p.events?.[b.dataset.phoneEvent] !== false;
+  phoneStatus('');
+}
+function phoneForm() {
+  return {
+    enabled: $('#phone-enabled').checked,
+    server: $('#phone-server').value.trim() || 'https://ntfy.sh',
+    topic: $('#phone-topic').value.trim(),
+    hideNames: $('#phone-hide-names').checked,
+    events: Object.fromEntries(phoneEventBoxes().map((b) => [b.dataset.phoneEvent, b.checked])),
+  };
+}
+$('#phone-new-topic').addEventListener('click', async () => {
+  try {
+    $('#phone-topic').value = await deck.newNtfyTopic();
+    phoneStatus('Tópico novo gerado. Copie e assine no app ntfy; depois Enviar teste e Salvar.');
+  } catch (err) {
+    phoneStatus(err.message);
+  }
+});
+$('#phone-copy-topic').addEventListener('click', async () => {
+  try {
+    await deck.copyNtfyTopic($('#phone-topic').value.trim());
+    phoneStatus('Tópico copiado. No app ntfy: + → cole o tópico → Assinar.');
+  } catch (err) {
+    phoneStatus(err.message);
+  }
+});
+$('#phone-test').addEventListener('click', async () => {
+  const f = phoneForm();
+  phoneStatus('Enviando…');
+  try {
+    await deck.testNtfy(f.server, f.topic);
+    phoneStatus('Teste enviado! Se não chegou, confira o tópico no app ntfy.');
+  } catch (err) {
+    phoneStatus(`Não deu: ${err.message}`);
+  }
+});
+
 $('#form-settings').addEventListener('submit', async (e) => {
   e.preventDefault();
   try {
@@ -1009,6 +1089,7 @@ $('#form-settings').addEventListener('submit', async (e) => {
       alerts: { enabled: $('#settings-alerts').checked, sound: $('#settings-alerts-sound').checked },
       extensionUpdates: { check: $('#settings-ext-updates').checked },
       appUpdates: { check: $('#settings-app-updates').checked },
+      phone: phoneForm(),
     });
     dlgSettings.close();
   } catch (err) {
@@ -1462,6 +1543,19 @@ $('#btn-copy-pix').addEventListener('click', async () => {
 });
 $('#btn-feedback').addEventListener('click', () => window.deck.openFeedback().catch(() => {}));
 $('#btn-update').addEventListener('click', () => window.deck.openRelease().catch(() => {}));
+$('#btn-update-now').addEventListener('click', () => window.deck.installUpdate().catch(() => {}));
+$('#btn-update-later').addEventListener('click', () => {
+  updateDismissed = state.appUpdate?.available ?? null;
+  paintUpdate();
+});
+$('#btn-copy-pix-code').addEventListener('click', async () => {
+  try {
+    await window.deck.copyPixCode();
+    $('#pix-status').textContent = 'Código copiado! No app do banco: Pix → Pix copia e cola → cole e escolha o valor. Valeu demais!';
+  } catch {
+    $('#pix-status').textContent = 'Não consegui copiar o código; use a chave ou o QR.';
+  }
+});
 $('#btn-view-all').addEventListener('click', () => act(() => deck.setViewGroup(null)));
 
 for (const b of document.querySelectorAll('[data-layout]')) {

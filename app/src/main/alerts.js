@@ -141,6 +141,7 @@ export class AlertTracker {
     }
     // as quedas primeiro (o clique leva à primeira delas)
     ready.sort((a, b) => (a.kind === b.kind ? 0 : a.kind === 'down' ? -1 : 1));
-    return alertText(ready);
+    // rodada 9: os eventos um a um vão também para os avisos no celular (notify-ntfy.js)
+    return { ...alertText(ready), events: ready.map(({ id, kind, status }) => ({ id, kind, status })) };
   }
 }

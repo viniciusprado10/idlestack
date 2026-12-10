@@ -1,4 +1,5 @@
 // S16: IPC com allowlist de canais, verificação de remetente e validação de payload.
+import { NTFY_EVENTS, isValidTopic, normalizeServer } from './notify-ntfy.js';
 import {
   isAccountId,
   isGroupId,
@@ -200,6 +201,8 @@ export const VALIDATORS = {
     if (has(p, 'extensionUpdates')) out.extensionUpdates = { check: bool(obj(p.extensionUpdates).check, 'extensionUpdates.check') };
     // rodada 8: aviso de versão nova do IdleX (1×/dia)
     if (has(p, 'appUpdates')) out.appUpdates = { check: bool(obj(p.appUpdates).check, 'appUpdates.check') };
+    // rodada 9: avisos no celular (ntfy). Objeto completo; ligado exige tópico válido
+    if (has(p, 'phone')) out.phone = phoneSettings(p.phone);
     return out;
   },
   // rodada 6: backup de configurações. Sem dados: o caminho do arquivo é escolhido no diálogo nativo do main
@@ -213,6 +216,16 @@ export const VALIDATORS = {
   'app:copyPix': (p) => noPayload(p),
   // rodada 8: abre a página fixa das releases (RELEASES_URL), sem dados
   'app:openRelease': (p) => noPayload(p),
+  // rodada 9: baixar/conferir/instalar a versão que o MAIN achou (a UI não manda versão nem URL)
+  'app:installUpdate': (p) => noPayload(p),
+  'app:copyPixCode': (p) => noPayload(p),
+  // rodada 9: ntfy — novo tópico (gerado no main), copiar o tópico e o teste (servidor/tópico do formulário)
+  'ntfy:newTopic': (p) => noPayload(p),
+  'ntfy:copyTopic': (p) => ({ topic: topicOf(obj(p).topic) }),
+  'ntfy:test': (p) => {
+    obj(p);
+    return { server: serverOf(p.server), topic: topicOf(p.topic) };
+  },
 
   // ---- extensões (fase 3)
   'extensions:analyze': (p) => {
@@ -255,6 +268,30 @@ export const VALIDATORS = {
     return { id: extId(p.id), accountId: id({ id: p.accountId }) };
   },
 };
+
+function topicOf(t) {
+  if (!isValidTopic(t)) fail('tópico inválido: use de 8 a 64 letras, números, - ou _');
+  return t;
+}
+
+function serverOf(v) {
+  const s = normalizeServer(v);
+  if (!s) fail('servidor inválido: use um endereço https:// sem caminho');
+  return s;
+}
+
+function phoneSettings(v) {
+  const p = obj(v);
+  const ev = obj(p.events);
+  const out = {
+    enabled: bool(p.enabled, 'phone.enabled'),
+    server: serverOf(p.server),
+    topic: p.topic === '' && p.enabled === false ? '' : topicOf(p.topic),
+    hideNames: bool(p.hideNames, 'phone.hideNames'),
+    events: Object.fromEntries(NTFY_EVENTS.map((e) => [e, bool(ev[e], `phone.events.${e}`)])),
+  };
+  return out;
+}
 
 function noPayload(p) {
   if (p === undefined || p === null) return null;

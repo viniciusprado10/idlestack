@@ -1,6 +1,8 @@
 import { app, BaseWindow, BrowserWindow, Menu, Notification, Tray, clipboard, dialog, ipcMain, nativeImage, net, powerSaveBlocker, screen, session, shell } from 'electron';
-import { FEEDBACK_URL, PIX_CHAVE, RELEASES_URL } from './links.js';
+import { FEEDBACK_URL, PIX_CHAVE, PIX_COPIA_E_COLA, RELEASES_URL } from './links.js';
 import { AppUpdateChecker } from './app-update.js';
+import { AppInstaller, spawnInstaller, updateSources } from './app-download.js';
+import { PhoneNotifier, generateTopic, ntfyPoster } from './notify-ntfy.js';
 import { sessionFetcher } from './extensions/download.js';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -98,6 +100,8 @@ let extensions = null; // extensões por conta (fase 3)
 let tray = null; // ícone da bandeja (fase 2)
 let pauser = null; // "Pausar tudo" (pause.js): só na memória, não persiste
 let appUpdate = null; // rodada 8: aviso de versão nova (app-update.js)
+let appInstaller = null; // rodada 9: "Atualizar agora" (app-download.js)
+let phone = null; // rodada 9: avisos no celular via ntfy (notify-ntfy.js)
 let trayKey = '';
 let quitting = false; // app saindo: o X não pergunta e nenhuma conta liga mais (B5)
 let askingClose = false;
@@ -125,6 +129,12 @@ const UI_LOAD_FALLBACK_MS = 5_000;
 const EXT_FIRST_TICK_MS = 30_000;
 const EXT_TICK_MS = 10 * 60_000;
 const UPDATE_PARTITION = 'idlex-update'; // em memória: sem cookies, sem cache gravado (app-update.js)
+const NTFY_PARTITION = 'idlex-ntfy'; // rodada 9: em memória, só para os avisos no celular (notify-ntfy.js)
+// rodada 9: servidores locais falsos dos e2e (só em desenvolvimento; no app distribuído são sempre null)
+const UPDATE_TEST_SERVER = DEV ? (process.env.IDLEX_E2E_UPDATE_SERVER ?? null) : null;
+const NTFY_TEST_SERVER = DEV ? (process.env.IDLEX_E2E_NTFY_SERVER ?? null) : null;
+const updateTestLog = []; // DEV: o executor falso só registra (nenhum instalador roda em desenvolvimento)
+const updateTestHooks = { confirm: null };
 
 function isPaused() {
   return pauser?.paused === true;
@@ -136,7 +146,7 @@ function state() {
     status: accounts.snapshot(),
     extensions: extensions?.info() ?? {},
     extensionUpdates: extensions?.updateStatus() ?? null,
-    appUpdate: appUpdate?.info() ?? null,
+    appUpdate: appUpdate ? { ...appUpdate.info(), install: appInstaller?.info() ?? null } : null,
     paused: isPaused(),
   };
 }
@@ -178,8 +188,11 @@ function flushAlerts() {
   if (!store || quitting) return;
   const settings = alertsSettings(store.data);
   const names = Object.fromEntries(store.data.accounts.map((a) => [a.id, a.name]));
-  const note = isPaused() ? null : alerts.flush({ now: Date.now(), names, enabled: settings.enabled });
-  if (note) showAlert(note, settings.sound);
+  // rodada 9: o rastreador também serve aos avisos no celular (cada um com sua chave liga/desliga)
+  const phoneOn = phone?.enabled() === true;
+  const note = isPaused() ? null : alerts.flush({ now: Date.now(), names, enabled: settings.enabled || phoneOn });
+  if (note && settings.enabled) showAlert(note, settings.sound);
+  if (note && phoneOn) phone.notify(note.events).catch(() => {});
   scheduleAlertFlush();
 }
 
@@ -651,6 +664,30 @@ const handlers = {
     clipboard.writeText(PIX_CHAVE);
     return PIX_CHAVE;
   },
+  'app:copyPixCode': () => {
+    clipboard.writeText(PIX_COPIA_E_COLA);
+    return true;
+  },
+  // rodada 9: só a versão que o próprio main achou (nunca da UI); baixa, confere os dois SHA-256 e pergunta
+  'app:installUpdate': () => {
+    const v = appUpdate?.info().available;
+    if (!v) throw new IpcError('nenhuma versão nova');
+    if (appInstaller.busy()) throw new IpcError('atualização em andamento');
+    appInstaller.run(v).finally(pushState);
+    return true;
+  },
+  'ntfy:newTopic': () => generateTopic(),
+  'ntfy:copyTopic': ({ topic }) => {
+    clipboard.writeText(topic);
+    return true;
+  },
+  'ntfy:test': async (p) => {
+    try {
+      return await phone.test(p);
+    } catch (err) {
+      throw new IpcError(err?.message ?? 'falha ao enviar');
+    }
+  },
 
   // ---- extensões (fase 3): a lógica fica em extensions/manager.js
   'extensions:analyze': (p) => extCall(() => extensions.analyze(p)),
@@ -678,6 +715,24 @@ function applySettings(patch) {
   if ('startWithWindows' in patch) applyLoginItem();
   refresh();
   return true;
+}
+
+/** Rodada 9: caixa nativa final antes de instalar (no e2e/DEV a resposta pode vir do gancho de teste). */
+async function confirmInstall(version) {
+  if (DEV && typeof updateTestHooks.confirm === 'boolean') return updateTestHooks.confirm;
+  if (!win || win.isDestroyed()) return false;
+  if (win.isMinimized() || !win.isVisible()) showWindow();
+  const { response } = await dialog.showMessageBox(win, {
+    type: 'question',
+    title: 'Atualizar o IdleX',
+    message: `Fechar o IdleX e instalar a versão ${version}?`,
+    detail: 'As contas fecham normalmente e o IdleX abre de novo sozinho quando a instalação terminar. O arquivo foi conferido (SHA-256 publicado pelo GitHub).',
+    buttons: ['Fechar e instalar', 'Agora não'],
+    defaultId: 0,
+    cancelId: 1,
+    noLink: true,
+  });
+  return response === 0;
 }
 
 async function confirmLoginItem() {
@@ -1059,7 +1114,42 @@ app.whenReady().then(() => {
     isPaused,
     currentVersion: app.getVersion(),
     onChange: pushState,
+    ...(UPDATE_TEST_SERVER ? { url: `${UPDATE_TEST_SERVER}/api/releases/latest` } : {}),
   });
+  // rodada 9: "Atualizar agora" — pasta temporária própria, caixa nativa e instalador desacoplado ao sair
+  appInstaller = new AppInstaller({
+    fetchImpl: appUpdate.fetchImpl,
+    dir: path.join(app.getPath('temp'), DEV ? 'IdleX-update-dev' : 'IdleX-update'),
+    sourcesFor: (v) => updateSources(v, { testServer: UPDATE_TEST_SERVER }),
+    confirm: confirmInstall,
+    launch: (file) => {
+      if (DEV) {
+        updateTestLog.push({ file, at: Date.now() }); // executor falso: nada roda em desenvolvimento
+        return;
+      }
+      app.once('quit', () => spawnInstaller(file)); // depois de as contas fecharem e o config gravar
+      app.quit();
+    },
+    onChange: pushState,
+  });
+  phone = new PhoneNotifier({
+    post: ntfyPoster(net, session.fromPartition(NTFY_PARTITION)),
+    getConfig: () => store.data,
+    isPaused,
+    serverOverride: NTFY_TEST_SERVER,
+  });
+  if (DEV) {
+    // só em desenvolvimento/e2e: forçar a consulta (servidor falso), responder a caixa nativa e ver o executor falso
+    globalThis.__idlexUpdate = {
+      check: () => appUpdate.tick({ force: true }),
+      answer: (yes) => {
+        updateTestHooks.confirm = yes;
+      },
+      launched: () => updateTestLog.map((x) => ({ ...x })),
+      dir: () => appInstaller.dir,
+      phoneLog: () => phone.log.map((x) => ({ ...x })),
+    };
+  }
   const extTick = () => {
     if (!DEV) appUpdate?.tick();
     return extensions?.tick();

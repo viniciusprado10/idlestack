@@ -3,7 +3,8 @@
 // - Um único GET para a API pública de releases do próprio repositório; sessão em memória (sem cookies, sem
 //   cache gravado), sem seguir redirecionamento, 15 s e 256 KB no máximo. Nada é enviado além do GET.
 // - Da resposta só sai o número da versão (tag vX.Y.Z). O botão abre sempre RELEASES_URL (links.js), nunca uma
-//   URL que veio da resposta. Nunca baixa nem instala nada.
+//   URL que veio da resposta. Rodada 9: baixar e instalar só pelo botão "Atualizar agora" + caixa nativa
+//   (app-download.js); o endereço da API de UMA release (releaseTagApiUrl) também é montado só aqui.
 // A rede passa pelo sessionFetcher de extensions/download.js (exceção estreita no check-security).
 // Lógica pura testada em test/rodada8.test.js com fetch falso.
 import { REPO_URL } from './links.js';
@@ -13,11 +14,27 @@ export const APP_UPDATE_LIMITS = Object.freeze({ timeoutMs: 15_000, maxBytes: 25
 
 /** Endereço da API montado do REPO_URL fixo (github.com/<dono>/<repo> → api.github.com/repos/<dono>/<repo>). */
 export function releasesApiUrl(repoUrl = REPO_URL) {
+  const { owner, repo } = repoParts(repoUrl);
+  return `https://api.github.com/repos/${owner}/${repo}/releases/latest`;
+}
+
+/** Dono e repositório do REPO_URL (só https://github.com/<dono>/<repo>). */
+export function repoParts(repoUrl = REPO_URL) {
   const u = new URL(repoUrl);
   if (u.protocol !== 'https:' || u.hostname !== 'github.com') throw new Error('REPO_URL precisa ser https://github.com/<dono>/<repo>');
   const [owner, repo] = u.pathname.split('/').filter(Boolean);
   if (!/^[\w.-]+$/.test(owner ?? '') || !/^[\w.-]+$/.test(repo ?? '')) throw new Error('REPO_URL inválido');
-  return `https://api.github.com/repos/${owner}/${repo}/releases/latest`;
+  return { owner, repo };
+}
+
+/** Semver estrito X.Y.Z (sem zero à esquerda, sem sufixo): única forma que entra numa URL de download. */
+export const STRICT_VERSION_RE = /^(0|[1-9]\d{0,4})\.(0|[1-9]\d{0,4})\.(0|[1-9]\d{0,4})$/;
+
+/** Rodada 9: API de UMA release, pela tag vX.Y.Z (para o digest do instalador). */
+export function releaseTagApiUrl(version, repoUrl = REPO_URL) {
+  if (!STRICT_VERSION_RE.test(String(version))) throw new Error('versão inválida');
+  const { owner, repo } = repoParts(repoUrl);
+  return `https://api.github.com/repos/${owner}/${repo}/releases/tags/v${version}`;
 }
 
 /** "v1.2.3" / "1.2.3" → [1, 2, 3]; qualquer outra forma → null. */
@@ -49,7 +66,7 @@ export function shouldCheckApp({ enabled, paused, now, lastCheck }) {
   return now - lastCheck >= DAY_MS || lastCheck > now + 60_000;
 }
 
-async function readLimited(res, max, signal) {
+export async function readLimited(res, max, signal) {
   const reader = res.body?.getReader?.();
   if (!reader) throw new Error('resposta sem corpo');
   const stop = new Promise((_r, reject) => {
@@ -87,8 +104,8 @@ export async function fetchLatestVersion({ fetchImpl, url = releasesApiUrl(), li
  * info() vai para o estado da UI: { available: 'X.Y.Z' | null, current }.
  */
 export class AppUpdateChecker {
-  constructor({ fetchImpl, getConfig, saveLastCheck, isPaused, currentVersion, onChange = () => {}, now = () => Date.now() }) {
-    Object.assign(this, { fetchImpl, getConfig, saveLastCheck, isPaused, currentVersion, onChange, now });
+  constructor({ fetchImpl, getConfig, saveLastCheck, isPaused, currentVersion, onChange = () => {}, now = () => Date.now(), url = releasesApiUrl() }) {
+    Object.assign(this, { fetchImpl, getConfig, saveLastCheck, isPaused, currentVersion, onChange, now, url });
     this.available = null;
     this.running = null;
   }
@@ -97,12 +114,13 @@ export class AppUpdateChecker {
     return { available: this.getConfig().appUpdates?.check === false ? null : this.available, current: this.currentVersion };
   }
 
-  /** Chamado pelo tique do main: verifica só se for a hora (ver shouldCheckApp). */
-  tick() {
+  /** Chamado pelo tique do main: verifica só se for a hora (ver shouldCheckApp). `force`: só o e2e (DEV). */
+  tick({ force = false } = {}) {
     const cfg = this.getConfig().appUpdates ?? {};
-    if (this.running || !shouldCheckApp({ enabled: cfg.check !== false, paused: this.isPaused(), now: this.now(), lastCheck: cfg.lastCheck })) return null;
+    const st = { enabled: cfg.check !== false, paused: this.isPaused(), now: this.now(), lastCheck: force ? null : cfg.lastCheck };
+    if (this.running || !shouldCheckApp(st)) return null;
     this.saveLastCheck(this.now()); // falha também conta: no máximo 1 tentativa por dia
-    this.running = fetchLatestVersion({ fetchImpl: this.fetchImpl })
+    this.running = fetchLatestVersion({ fetchImpl: this.fetchImpl, url: this.url })
       .then((v) => {
         const next = v && isNewerVersion(v, this.currentVersion) ? v : null;
         if (next !== this.available) {
