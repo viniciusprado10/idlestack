@@ -31,3 +31,5 @@ footer a { color:var(--muted); }
 .trust div { background:var(--panel-2); border:1px solid var(--line); border-radius:10px; padding:12px 14px; display:flex; flex-direction:column; }
 .trust span { color:var(--muted); font-size:14px; }
 .prompt { background:var(--panel-2); border-left:3px solid var(--accent); border-radius:6px; padding:10px 14px; font-style:italic; }
+.pix-wrap { display:flex; gap:20px; align-items:center; flex-wrap:wrap; }
+.qr { background:#fff; border-radius:10px; padding:6px; }

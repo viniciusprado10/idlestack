@@ -63,7 +63,15 @@
   <section id="cafe" class="box cafe">
     <h2>☕ Me paga um café?</h2>
     <p>O IdleX é feito nas horas vagas. Se ele está segurando suas contas enquanto você dorme, um Pix de qualquer valor vira café, e café vira atualização.</p>
-    <p class="pix">Chave Pix (CNPJ): <code id="pix">54146155000160</code> <button type="button" id="copiar">Copiar</button></p>
+    <div class="pix-wrap">
+      <img src="pix-qr.svg" alt="QR code Pix para doar ao IdleX" width="200" height="200" class="qr">
+      <div>
+        <p>Aponte a câmera do app do banco para o QR code, ou use a chave:</p>
+        <p class="pix">Chave Pix (CNPJ): <code id="pix">54146155000160</code> <button type="button" id="copiar">Copiar</button></p>
+        <p class="small">Pix copia e cola: <button type="button" id="copiar-cc" data-cc="00020126360014br.gov.bcb.pix0114541461550001605204000053039865802BR5923VINICIUS A S PRADO LTDA6010UBERLANDIA62070503***630471FE">Copiar código</button></p>
+        <p class="small">Recebedor: VINICIUS AUGUSTO SOUZA PRADO LTDA · Uberlândia/MG</p>
+      </div>
+    </div>
     <p class="small" id="copiado" role="status" aria-live="polite"></p>
   </section>
 
