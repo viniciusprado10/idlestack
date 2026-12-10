@@ -94,6 +94,17 @@ usando o Auto-Farm do próprio jogo). Funciona no IdleX e no Chrome. Instale pel
 para `extensoes/evo-assistente`. Detalhes, limites e o aviso sobre os termos do jogo em
 [extensoes/evo-assistente/README.md](extensoes/evo-assistente/README.md).
 
+## Grátis, sem anúncios e sem coleta de dados
+
+- **Grátis para sempre**: sem versão paga, sem recursos travados, sem assinatura.
+- **Sem anúncios** e sem patrocínio dentro do app.
+- **Não lê nem envia seus dados**: o IdleX não tem servidor, não tem conta, não tem analytics nem telemetria.
+  Seus logins (inclusive do Google), cookies e senhas ficam só no seu computador. Nem o autor tem como vê-los.
+- **Não precisa confiar na minha palavra**: o código é aberto. Copie o link deste repositório numa IA (ChatGPT,
+  Claude, Gemini…) e peça, por exemplo: *"Audite este repositório: o app envia algum dado do usuário (cookies,
+  senhas, logins, histórico) para algum servidor? Liste todo o código que faz acesso à rede."* Ou procure você mesmo:
+  o único arquivo do app que faz acesso à rede é `app/src/main/extensions/download.js` (Chrome Web Store).
+
 ## Segurança e privacidade
 
 - **Sem telemetria**, sem analytics, sem anúncios, sem ID de máquina. O app não tem servidor.
