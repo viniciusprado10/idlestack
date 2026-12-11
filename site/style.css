@@ -33,3 +33,9 @@ footer a { color:var(--muted); }
 .prompt { background:var(--panel-2); border-left:3px solid var(--accent); border-radius:6px; padding:10px 14px; font-style:italic; }
 .pix-wrap { display:flex; gap:20px; align-items:center; flex-wrap:wrap; }
 .qr { background:#fff; border-radius:10px; padding:6px; }
+.destaques { display:grid; grid-template-columns:repeat(auto-fit,minmax(360px,1fr)); gap:14px; margin:20px 0 0; }
+.destaque { position:relative; background:linear-gradient(160deg,#1d1f3d,var(--panel) 70%); border:1px solid #3a3f7a; border-radius:14px; padding:22px 24px; box-shadow:0 10px 40px rgb(109 124 255 / .15); }
+.destaque h3 { margin:6px 0 8px; font-size:21px; }
+.destaque p { margin:0 0 8px; }
+.destaque b { color:#fff; }
+.selo { display:inline-block; background:var(--grad); color:#fff; font-size:12px; font-weight:600; letter-spacing:.04em; text-transform:uppercase; padding:3px 10px; border-radius:999px; }
