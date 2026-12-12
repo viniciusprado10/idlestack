@@ -112,3 +112,13 @@ modo "Leve" (shared texture), clique automático do bônus da Twitch/Kick (termo
 - [ ] Teste manual em twitch.tv/kick.com reais (seletores de pontos e login da Kick)
 - [ ] Listas de lives no backup de configurações
 - [ ] Release 1.2.0
+
+## Versão 1.3.0 — 🎮 Modo jogo
+
+- [x] Botão na barra com estado e dica ⓘ acessível, Ctrl+Shift+G, item na bandeja
+- [x] Liga sozinho ao minimizar/bandeja (opção, padrão ligado) e desliga ao voltar; ciclo ajustável no ⚙
+- [x] Congelamento em ciclos desencontrados (CDP `Page.setWebLifecycleState`), sem desenhar estacionado, prioridade baixa
+- [x] Lives sem congelar; "Rodar sempre normal" por conta; sem falsos alertas; nada congelado ao sair/pausar
+- [x] Medição e2e (CPU ~65% menor por conta de jogo)
+- [ ] Medição com jogo real + outro jogo pesado aberto (CPU/GPU no Gerenciador de Tarefas)
+- [ ] Release 1.3.0

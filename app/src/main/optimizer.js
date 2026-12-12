@@ -8,13 +8,18 @@ export class OptimizeError extends IpcError {}
 
 /**
  * SEGURANÇA: únicos comandos CDP que o app envia, com parâmetros FIXOS. O depurador nunca lê a página,
- * cookies, rede nem armazenamento; é anexado só durante a otimização leve e sempre desanexado.
+ * cookies, rede nem armazenamento; é anexado só durante a otimização leve (e, desde a 1.3.0, enquanto o Modo jogo
+ * congela a conta: LIFECYCLE_ALLOWLIST) e sempre desanexado.
  * Qualquer outro método é recusado em `sendAllowed` (e um teste garante que `.debugger` só aparece aqui).
  */
 export const CDP_ALLOWLIST = Object.freeze({
   'HeapProfiler.collectGarbage': Object.freeze({}),
   'Memory.simulatePressureNotification': Object.freeze({ level: 'critical' }),
 });
+/** 1.3.0 — Modo jogo: o único outro comando, só com um destes dois estados (ver setLifecycle). */
+const LIFECYCLE_METHOD = 'Page.setWebLifecycleState';
+export const LIFECYCLE_ALLOWLIST = Object.freeze({ frozen: Object.freeze({ state: 'frozen' }), active: Object.freeze({ state: 'active' }) });
+export const LIFECYCLE_STATES = Object.freeze(Object.keys(LIFECYCLE_ALLOWLIST));
 export const LIGHT_STEPS = Object.freeze(['HeapProfiler.collectGarbage', 'Memory.simulatePressureNotification']);
 /** Passo que vale para o app inteiro ("all processes"): limitado por `PressureGate` (auditoria rodada 3, B1). */
 export const GLOBAL_STEP = 'Memory.simulatePressureNotification';
@@ -25,9 +30,16 @@ export const PRESSURE_GAP_MS = 60_000; // no máximo 1 aviso de pressão por min
 /** Intervalo mínimo entre otimizações MANUAIS da mesma conta (auditoria rodada 3, B3). */
 export const MANUAL_GAP_MS = Object.freeze({ light: 10_000, full: 30_000 });
 
-function sendAllowed(dbg, method) {
-  if (!Object.hasOwn(CDP_ALLOWLIST, method)) throw new OptimizeError(`comando de depuração não permitido: ${method}`);
-  return dbg.sendCommand(method, { ...CDP_ALLOWLIST[method] });
+/**
+ * O ÚNICO envio de comando CDP do app: um método da CDP_ALLOWLIST com os parâmetros fixos dela, ou o ciclo de vida do
+ * Modo jogo com um dos dois estados fixos de LIFECYCLE_ALLOWLIST. Qualquer outra coisa é recusada.
+ */
+function sendAllowed(dbg, method, lifecycle = null) {
+  let params;
+  if (method === LIFECYCLE_METHOD && lifecycle !== null && Object.hasOwn(LIFECYCLE_ALLOWLIST, lifecycle)) params = LIFECYCLE_ALLOWLIST[lifecycle];
+  else if (!Object.hasOwn(CDP_ALLOWLIST, method)) throw new OptimizeError(`comando de depuração não permitido: ${method}`);
+  else params = CDP_ALLOWLIST[method];
+  return dbg.sendCommand(method, { ...params });
 }
 
 /**
@@ -84,6 +96,99 @@ export async function lightOptimize(wc, { timeoutMs = LIGHT_TIMEOUT_MS, pressure
   }
 }
 
+// ---------------------------------------------------------------- Modo jogo (1.3.0)
+
+/**
+ * SEGURANÇA: o Modo jogo (gamemode.js) congela e retoma a página da conta pelo ciclo de vida do Chromium. É o ÚNICO
+ * outro comando CDP do app: um método, com `state` só 'frozen' ou 'active' (nada lê a página). O depurador fica
+ * anexado só enquanto o Modo jogo está ligado e a conta participa do ciclo; nunca se anexa se outro (a otimização
+ * leve, o DevTools) já estiver anexado.
+ */
+const lifecycleOwned = new WeakMap(); // webContents → ouvinte de 'detach' (só os que o Modo jogo anexou)
+
+/** true se o depurador desta conta foi anexado pelo Modo jogo. */
+export function lifecycleAttached(wc) {
+  return Boolean(wc && !wc.isDestroyed() && lifecycleOwned.has(wc) && wc.debugger.isAttached());
+}
+
+/**
+ * Anexa o depurador para o Modo jogo. false = outro já está anexado (otimização leve, DevTools) ou a conta fechou.
+ * `onDetach(reason)` é chamado se a sessão cair sem ser por detachLifecycle (página fechada, DevTools aberto).
+ */
+export function attachLifecycle(wc, onDetach) {
+  if (!wc || wc.isDestroyed()) return false;
+  const dbg = wc.debugger;
+  if (lifecycleOwned.has(wc) && dbg.isAttached()) return true;
+  lifecycleOwned.delete(wc);
+  if (dbg.isAttached()) return false;
+  try {
+    dbg.attach(CDP_VERSION);
+  } catch {
+    return false;
+  }
+  const handler = (_e, reason) => {
+    dbg.removeListener?.('detach', handler);
+    lifecycleOwned.delete(wc);
+    onDetach?.(reason);
+  };
+  dbg.on?.('detach', handler);
+  lifecycleOwned.set(wc, handler);
+  return true;
+}
+
+/**
+ * Congela ('frozen') ou retoma ('active') a página. Medido no Electron 45.6.2: com `backgroundThrottling: false`
+ * o Chromium ignora o congelamento (a CPU não cai); por isso o estrangulamento é ligado só durante o congelamento
+ * e desligado de novo logo depois de retomar (no ciclo "rodando" os timers do jogo seguem no ritmo normal).
+ */
+export async function setLifecycle(wc, state) {
+  if (!LIFECYCLE_STATES.includes(state)) throw new OptimizeError(`estado de ciclo de vida inválido: ${state}`);
+  if (!lifecycleAttached(wc)) return false;
+  if (state === 'frozen') wc.setBackgroundThrottling(true);
+  try {
+    await sendAllowed(wc.debugger, LIFECYCLE_METHOD, state);
+  } catch (err) {
+    if (state === 'frozen' && !wc.isDestroyed()) wc.setBackgroundThrottling(false);
+    throw err;
+  } finally {
+    if (state === 'active' && !wc.isDestroyed()) wc.setBackgroundThrottling(false);
+  }
+  return true;
+}
+
+/** Desanexa o depurador do Modo jogo (quem chama retoma a página antes). */
+export function detachLifecycle(wc) {
+  if (!wc || wc.isDestroyed()) return;
+  const handler = lifecycleOwned.get(wc);
+  if (!handler) return;
+  lifecycleOwned.delete(wc);
+  const dbg = wc.debugger;
+  dbg.removeListener?.('detach', handler);
+  try {
+    if (dbg.isAttached()) dbg.detach();
+  } catch {}
+}
+
+/**
+ * A sessão do Modo jogo caiu com a página talvez congelada (ex.: DevTools aberto em desenvolvimento): anexa de novo
+ * só para retomar e desanexa. false = não deu (outro anexado); o Chromium retoma a página ao abrir o DevTools.
+ */
+export async function rescueLifecycle(wc) {
+  if (!wc || wc.isDestroyed()) return false;
+  if (!attachLifecycle(wc)) {
+    wc.setBackgroundThrottling(false);
+    return false;
+  }
+  try {
+    await setLifecycle(wc, 'active');
+    return true;
+  } catch {
+    return false;
+  } finally {
+    detachLifecycle(wc);
+  }
+}
+
 /**
  * Executa uma otimização (manual ou automática) e mede antes/depois.
  * deps: getContents(id) → webContents|null; recreate(id) → Promise; measure(id) → MB|null;
@@ -101,7 +206,10 @@ export class Optimizer {
     timeoutMs = LIGHT_TIMEOUT_MS,
     pressureGate = new PressureGate(),
     manualGapMs = MANUAL_GAP_MS,
+    hold = null,
   }) {
+    // 1.3.0: hold(id) → Promise<release()>: o Modo jogo retoma a conta e solta o depurador durante a otimização
+    this.hold = hold;
     this.getContents = getContents;
     this.recreate = recreate;
     this.measure = measure;
@@ -150,10 +258,13 @@ export class Optimizer {
     // full conta do início (interrompe o jogo mesmo se falhar no meio); light só quando deu certo
     // (uma tentativa recusada, ex.: depurador ocupado, pode ser repetida na hora)
     if (mode === 'full') this.lastRun.set(`${id}:${mode}`, now);
+    let release = null;
     try {
+      // Modo jogo: a conta volta a rodar e o depurador fica livre até a otimização terminar
+      if (this.hold) release = await this.hold(id);
       const beforeMB = this.measure(id);
       if (mode === 'light') {
-        await lightOptimize(wc, { timeoutMs: this.timeoutMs, pressure: this.pressureGate.tryAcquire(now) });
+        await lightOptimize(this.getContents(id) ?? wc, { timeoutMs: this.timeoutMs, pressure: this.pressureGate.tryAcquire(now) });
         this.lastRun.set(`${id}:${mode}`, now);
       } else await this.recreate(id);
       await this.sleep(this.settleMs);
@@ -163,6 +274,9 @@ export class Optimizer {
       return { mode, beforeMB, afterMB };
     } finally {
       this.busy.delete(id);
+      try {
+        release?.();
+      } catch {}
     }
   }
 }

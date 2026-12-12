@@ -22,6 +22,11 @@ export function shouldGiveUp(crashTimes, now = Date.now()) {
   return crashTimes.filter((t) => now - t < CRASH_WINDOW_MS).length >= MAX_CRASHES;
 }
 
+/** Modo jogo: conta que para de desenhar estacionada (lives e "Rodar sempre normal" não). */
+export function paintsOff(acc) {
+  return acc?.kind !== 'live' && acc?.alwaysNormal !== true;
+}
+
 /** Entradas que contam como gesto do usuário (popups, M2 da rodada 5). */
 const USER_GESTURES = new Set(['mouseDown', 'rawKeyDown', 'keyDown']);
 
@@ -30,7 +35,7 @@ export class AccountManager {
    * getConfig(): config atual (para o som efetivo);
    * onContents(wc, id): chamado uma vez por webContents de conta criado (atalhos, foco, menu).
    */
-  constructor({ win, onChange, getConfig, onContents, prepare, createParkWindow, live = {} }) {
+  constructor({ win, onChange, getConfig, onContents, prepare, createParkWindow, live = {}, beforeClose = null, isCycling = null }) {
     this.win = win;
     this.onChange = onChange;
     this.getConfig = getConfig ?? (() => null);
@@ -55,6 +60,11 @@ export class AccountManager {
     // contas "Live (Kick)": base das URLs (só os e2e de desenvolvimento trocam) e tempos da rotação (live.js)
     this.liveBase = live.base ?? undefined;
     this.liveTimings = live.timings ?? undefined;
+    // 1.3.0 — Modo jogo: beforeClose(id) retoma a página congelada antes de fechar (o jogo grava no pagehide);
+    // isCycling(id): conta congelando em ciclos (o "travou" não vale para ela); noPaint: estacionadas não desenham
+    this.beforeClose = beforeClose;
+    this.isCycling = isCycling;
+    this.noPaint = false;
   }
 
   /** O app está saindo: start() passa a ignorar pedidos (timers atrasados de início, recriação). */
@@ -207,13 +217,20 @@ export class AccountManager {
     rt.popups?.clear();
     this.detachView(rt.view);
     const wc = rt.view.webContents;
-    return wc.isDestroyed()
-      ? Promise.resolve()
-      : new Promise((resolve) => {
-          wc.once('destroyed', resolve);
-          setTimeout(resolve, 3_000); // não trava se o evento não vier
-          wc.close({ waitForBeforeUnload: true }); // roda beforeunload/pagehide: o jogo grava o progresso ao sair
-        });
+    if (wc.isDestroyed()) return Promise.resolve();
+    let ready = null;
+    try {
+      ready = this.beforeClose?.(id) ?? null; // Modo jogo: página congelada volta a rodar antes (no máximo 1 s)
+    } catch {}
+    return new Promise((resolve) => {
+      wc.once('destroyed', resolve);
+      setTimeout(resolve, ready ? 4_000 : 3_000); // não trava se o evento não vier
+      const close = () => {
+        if (!wc.isDestroyed()) wc.close({ waitForBeforeUnload: true }); // roda beforeunload/pagehide: o jogo grava o progresso ao sair
+      };
+      if (ready) Promise.resolve(ready).catch(() => {}).then(close);
+      else close();
+    });
   }
 
   /**
@@ -344,6 +361,7 @@ export class AccountManager {
     rt.acc = acc;
     this.applyAudio(rt, this.getConfig());
     this.applyZoom(rt);
+    if (this.parked) this.present(rt); // "Rodar sempre normal" mudou: volta/para de desenhar no Modo jogo
     if (urlChanged) rt.view.webContents.loadURL(acc.url).catch(() => {});
   }
 
@@ -418,11 +436,31 @@ export class AccountManager {
   present(rt) {
     if (this.parked) {
       rt.view.setBounds(rt.rect ?? this.parkRect());
-      rt.view.setVisible(true);
+      // 1.3.0 — Modo jogo: estacionada e invisível = o Chromium para de desenhar (rAF ~1/s, timers normais);
+      // lives e contas "Rodar sempre normal" seguem desenhando
+      rt.view.setVisible(!(this.noPaint && paintsOff(rt.acc)));
       return;
     }
     if (rt.rect) rt.view.setBounds(rt.rect);
     rt.view.setVisible(rt.visible);
+  }
+
+  /** Modo jogo ligado/desligado: as estacionadas param/voltam a desenhar. */
+  setNoPaint(on) {
+    this.noPaint = on === true;
+    if (!this.parked) return;
+    for (const rt of this.runtimes.values()) this.present(rt);
+  }
+
+  /**
+   * Depois de retomar uma página congelada: o congelamento a escondeu para o compositor; uma view à vista volta a
+   * desenhar ao ser escondida e mostrada de novo (medido no Electron 45.6.2).
+   */
+  reshow(id) {
+    const rt = this.runtimes.get(id);
+    if (!rt || rt.view.webContents.isDestroyed() || !rt.view.getVisible?.()) return;
+    rt.view.setVisible(false);
+    rt.view.setVisible(true);
   }
 
   parkRect() {
@@ -650,6 +688,8 @@ export class AccountManager {
     });
     let frozenTimer = null;
     wc.on('unresponsive', () => {
+      // Modo jogo: a página congelada de propósito não responde à entrada até o ciclo "rodando" — não é travamento
+      if (this.isCycling?.(rt.acc.id)) return;
       this.setStatus(rt, 'frozen');
       frozenTimer ??= this.later(rt, FROZEN_MS, () => {
         frozenTimer = null;

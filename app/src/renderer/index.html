@@ -28,6 +28,18 @@
       </span>
       <span class="usage app-usage" id="app-usage" title="RAM e CPU de todo o IdleStack (todas as contas, GPU e janela principal)" hidden></span>
       <button type="button" id="btn-pause" aria-pressed="false" title="Fechar os jogos de todas as contas sem desligá-las (Ctrl+Shift+P)">⏸ Pausar tudo</button>
+      <span class="game-mode">
+        <button type="button" id="btn-game-mode" aria-pressed="false" title="Liberar processador e placa de vídeo para outro jogo (Ctrl+Shift+G)">🎮 Modo jogo</button>
+        <button type="button" class="info-tip" id="game-mode-info" aria-label="O que é o Modo jogo?" aria-describedby="game-mode-tip" aria-expanded="false" aria-controls="game-mode-tip" title="Congela os jogos em ciclos (por padrão 2 s parado, 1 s rodando), para de desenhar a tela dos que não estão à vista e baixa a prioridade deles no Windows: sobram processador e placa de vídeo para outro jogo ou programa. Jogos que contam o tempo pelo relógio recuperam o atraso quando voltam. Liga sozinho ao minimizar ou ir para a bandeja e desliga ao voltar (dá para mudar no ⚙). As lives continuam andando (só ficam com prioridade baixa). Uma conta pode ser marcada para rodar sempre normal, no Editar conta ou no menu do botão direito. Atalho: Ctrl+Shift+G.">ⓘ</button>
+        <span class="tooltip" role="tooltip" id="game-mode-tip" hidden>
+          <strong>🎮 Modo jogo</strong>
+          <span>Congela os jogos em ciclos (por padrão 2 s parado, 1 s rodando), para de desenhar a tela dos que não estão à vista e baixa a prioridade deles no Windows: sobram processador e placa de vídeo para outro jogo ou programa. Jogos que contam o tempo pelo relógio recuperam o atraso quando voltam.</span>
+          <span>Liga sozinho ao minimizar ou ir para a bandeja e desliga ao voltar (dá para mudar no ⚙).</span>
+          <span>As lives continuam andando (só ficam com prioridade baixa).</span>
+          <span>Uma conta pode ser marcada para <b>rodar sempre normal</b>: Editar conta ou botão direito na conta.</span>
+          <span>Atalho: Ctrl+Shift+G (também no ícone da bandeja). Esc fecha esta dica.</span>
+        </span>
+      </span>
       <button type="button" id="btn-optimize-all" title="Otimizar a memória de todas as contas ligadas, uma de cada vez (não recarrega os jogos)">🧹 Otimizar todas</button>
       <span class="opt-all-status" id="optimize-all-status" role="status" aria-live="polite"></span>
       <button type="button" id="btn-extensions" title="Extensões do Chrome por conta">🧩 Extensões</button>
@@ -94,6 +106,7 @@
         <datalist id="mem-limit-options"></datalist>
         <p class="hint field-hint" id="mem-hint">Acima disso o deck otimiza esta conta sozinho. Vazio = sem limite.</p>
         <p class="error field-error" id="mem-error" hidden></p>
+        <label class="check" id="account-normal-label"><input type="checkbox" name="alwaysNormal" id="account-normal" /> Rodar sempre normal (fora do 🎮 Modo jogo)</label>
         <p class="hint" id="account-hint">Cada conta tem cookies e dados próprios, guardados só neste computador.</p>
         <div class="danger-zone" id="account-danger" hidden>
           <button type="button" class="danger" id="account-clear">Limpar dados desta conta…</button>
@@ -162,7 +175,16 @@
           </select>
         </label>
         <label class="check"><input type="checkbox" name="startWithWindows" id="settings-login" /> Iniciar com o Windows (escondido na bandeja)</label>
-        <p class="hint">Minimizado ou na bandeja, os jogos continuam no ritmo normal. O ícone da bandeja fica perto do relógio.</p>
+        <p class="hint">Minimizado ou na bandeja, os jogos continuam no ritmo normal (a não ser com o 🎮 Modo jogo). O ícone da bandeja fica perto do relógio.</p>
+        <fieldset class="settings-group" id="game-mode-group">
+          <legend>🎮 Modo jogo</legend>
+          <label class="check"><input type="checkbox" id="settings-game-auto" /> Ligar sozinho ao minimizar ou ir para a bandeja (e desligar ao voltar)</label>
+          <div class="game-cycle">
+            <label>Congelado por (s) <input id="settings-game-frozen" inputmode="decimal" autocomplete="off" aria-describedby="game-cycle-hint" /></label>
+            <label>Rodando por (s) <input id="settings-game-run" inputmode="decimal" autocomplete="off" aria-describedby="game-cycle-hint" /></label>
+          </div>
+          <p class="hint" id="game-cycle-hint">Em cada ciclo o jogo fica parado e depois roda. Mais tempo parado = menos processador, mas o jogo responde mais devagar. Congelado: 1 a 10 s; rodando: 0,5 a 5 s. As lives nunca congelam.</p>
+        </fieldset>
         <fieldset class="settings-group">
           <legend>Alertas</legend>
           <label class="check"><input type="checkbox" name="alertsEnabled" id="settings-alerts" /> Avisar quando uma conta cair, travar ou ficar sem conexão (e quando voltar)</label>

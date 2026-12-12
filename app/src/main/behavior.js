@@ -13,12 +13,13 @@ function letterOf(input) {
 /**
  * Traduz o `input` do evento `before-input-event` do Electron em uma ação do deck.
  * Devolve { type: 'focus-index', index } | { type: 'next' } | { type: 'prev' } | { type: 'reload' } |
- * { type: 'open-add' } | { type: 'toggle-pause' } | null.
+ * { type: 'open-add' } | { type: 'toggle-pause' } | { type: 'toggle-game-mode' } | null.
  * - Ctrl+1…9 (linha de números ou teclado numérico): N-ésima conta ligada visível (index 0…8);
  * - Ctrl+Tab / Ctrl+Shift+Tab: próxima / anterior;
  * - F5 ou Ctrl+R (com ou sem Shift): recarrega a conta em foco (repetição automática ignorada);
  * - Ctrl+N: abre o diálogo "Nova conta" (repetição automática ignorada);
- * - Ctrl+Shift+P: pausa tudo / retoma (repetição automática ignorada).
+ * - Ctrl+Shift+P: pausa tudo / retoma (repetição automática ignorada);
+ * - Ctrl+Shift+G: liga/desliga o 🎮 Modo jogo (1.3.0; repetição automática ignorada).
  * Cmd (meta) vale como Ctrl, para o macOS.
  */
 export function matchShortcut(input) {
@@ -46,6 +47,7 @@ export function matchShortcut(input) {
   if (letter === 'n' && !shift) return repeat ? null : { type: 'open-add' };
   // "Pausar tudo" / "Retomar" (Ctrl+P sem Shift não é do deck)
   if (letter === 'p' && shift) return repeat ? null : { type: 'toggle-pause' };
+  if (letter === 'g' && shift) return repeat ? null : { type: 'toggle-game-mode' };
   return null;
 }
 
@@ -97,7 +99,7 @@ export function isCopyableUrl(url) {
  * Modelo do menu de contexto de uma conta, no formato de template do Electron (Menu.buildFromTemplate).
  * `actions` traz as funções de clique; `params` é o do evento 'context-menu'.
  */
-export function contextMenuTemplate({ params = {}, canGoBack = false, canGoForward = false, muted = false, actions, extensions = [] }) {
+export function contextMenuTemplate({ params = {}, canGoBack = false, canGoForward = false, muted = false, alwaysNormal = null, actions, extensions = [] }) {
   const items = [
     { label: 'Voltar', enabled: canGoBack, click: () => actions.back() },
     { label: 'Avançar', enabled: canGoForward, click: () => actions.forward() },
@@ -122,6 +124,10 @@ export function contextMenuTemplate({ params = {}, canGoBack = false, canGoForwa
   if (extensions.length) items.push({ type: 'separator' });
   items.push(
     { label: muted ? 'Ativar som' : 'Silenciar', click: () => actions.toggleMute() },
+    // 1.3.0: só contas de jogo (alwaysNormal null = conta live, que já fica fora do congelamento)
+    ...(alwaysNormal === null
+      ? []
+      : [{ label: 'Rodar sempre normal (fora do Modo jogo)', type: 'checkbox', checked: alwaysNormal === true, click: () => actions.toggleAlwaysNormal?.() }]),
     { label: 'Editar conta…', click: () => actions.edit() },
     { label: 'Limpar dados desta conta…', click: () => actions.clearData() },
   );

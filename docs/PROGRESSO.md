@@ -1,5 +1,42 @@
 # Progresso — quadro do agente mestre
 
+## Versão 1.3.0 — 2026-12-12 (🎮 Modo jogo)
+
+**Problema**: com o IdleStack minimizado os jogos seguiam a todo vapor (throttling desligado de propósito +
+estacionamento fora da tela) e deixavam outro jogo pesado mais lento (CPU e placa de vídeo).
+
+**Feito**
+1. Botão **🎮 Modo jogo** na barra (estado ligado/desligado) com dica ⓘ (title + `aria-describedby`, abre por clique,
+   foco ou teclado e tira as views da frente enquanto aberta), **Ctrl+Shift+G** e item na bandeja.
+2. ⚙: ligar sozinho ao minimizar/ir para a bandeja e desligar ao voltar (padrão ligado); ciclo congelado/rodando
+   (padrão 2 s / 1 s; 1–10 s e 0,5–5 s). Por conta: "Rodar sempre normal (fora do Modo jogo)" no diálogo e no menu.
+3. Mecânica (`src/main/gamemode.js`, CDP em `optimizer.js`):
+   - CPU: `Page.setWebLifecycleState` frozen/active em ciclos desencontrados. **Medido no Electron 45.6.2: com
+     `backgroundThrottling:false` o Chromium ignora o congelamento** (CPU igual); a saída é ligar
+     `setBackgroundThrottling(true)` só durante o congelamento e desligar logo depois de retomar (timers normais no
+     ciclo rodando, sem o estrangulamento intenso de página escondida). O congelamento também esconde a página para o
+     compositor: a view à vista é escondida/mostrada ao retomar para voltar a desenhar.
+   - Placa de vídeo: estacionadas e no modo, as views das contas ficam invisíveis (`setVisible(false)`: rAF ~1–2/s,
+     timers normais). Esconder a janela de estacionamento **não** corta quadros (medido: rAF segue ~80/s);
+     `webContents.stopPainting` só vale para renderização offscreen.
+   - Prioridade: pids da página e iframes → `PRIORITY_BELOW_NORMAL`; restaurada ao sair.
+   - Lives: sem congelar e sem parar de desenhar (vídeo/pontos), só prioridade baixa. Contas "Rodar sempre normal":
+     nada muda.
+   - Segurança no fechamento: desligar, pausar, recriar, sair → página retomada antes (`beforeClose`, ≤ 1 s);
+     otimização segura a conta (`hold`); depurador ocupado/DevTools → a conta fica fora do ciclo.
+   - Detectores: "travou" (`unresponsive`) ignorado e otimização automática pulada nas contas em ciclo.
+4. Medição (`e2e/modo-jogo.spec.js`, página com loop de CPU + rAF): por conta de jogo **~64% → ~22% de um núcleo
+   (queda de ~65%)**, conta "normal" ~64% → ~64%; relógio por `Date.now` = tempo real (12 598 ms em 12 605 ms);
+   minimizado com o modo, rAF ~2/s; depois de sair: depurador solto, prioridade normal, `freeze` = `resume`, CPU e
+   rAF de volta. O Playwright liga a emulação de foco do DevTools em toda página e com ela **nada congela**: a
+   medição sobe o Electron sem Playwright e fala com o main pelo inspetor do Node (só em desenvolvimento).
+5. Segurança: S38 e exceção estreita em S11; `check-security` com a linha exata do método e de `setPriority`.
+6. Testes: `test/gamemode.test.js` (28), e2e `modo-jogo.spec.js` (3); `segundo-plano.spec.js` mede o segundo plano
+   com o "ligar sozinho" desligado.
+
+**Pendente**: medir com um jogo real e com GPU (contador da placa de vídeo do Windows) num PC com outro jogo aberto;
+GPU process compartilhado do Electron não tem a prioridade alterada (afetaria a UI); release 1.3.0.
+
 ## Versão 1.2.1 — 2026-12-12 (Otimizar de verdade)
 
 - O botão 🧹 de cada conta e o "Otimizar todas" passam a reiniciar a conta num processo novo (modo completo), que

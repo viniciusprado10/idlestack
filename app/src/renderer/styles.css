@@ -226,6 +226,14 @@ details.ext-more summary { cursor: pointer; color: var(--muted); font-size: 12px
 .pause-box strong { font-size: 16px; }
 .pause-box .hint { margin: 0; }
 #btn-pause.active { background: var(--grad); border-color: transparent; color: #fff; }
+/* 1.3.0: 🎮 Modo jogo — botão com estado e dica (ⓘ) que abre por clique, foco ou teclado */
+.game-mode { position: relative; display: inline-flex; align-items: center; gap: 2px; }
+#btn-game-mode.active { background: var(--grad); border-color: transparent; color: #fff; }
+.info-tip { min-width: 0; padding: 4px 6px; border-radius: 50%; line-height: 1; }
+.tooltip { position: absolute; top: calc(100% + 6px); right: 0; z-index: 20; width: 340px; display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel-2); color: var(--text); font-size: 12px; line-height: 1.4; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45); }
+.tooltip[hidden] { display: none; }
+.game-cycle { display: flex; gap: 12px; }
+.game-cycle input { width: 80px; }
 .st-paused { color: var(--warn); }
 .cell.paused .view-host { background: repeating-linear-gradient(135deg, transparent 0 12px, rgb(255 255 255 / .02) 12px 24px); }
 /* a barra nunca cresce em altura (um texto quebrando em 2 linhas mexeria em todas as views): o resumo encolhe */

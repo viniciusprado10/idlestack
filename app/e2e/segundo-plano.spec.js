@@ -121,7 +121,8 @@ async function expectSameSpot(app, win, id, beforeInfo, sizeBefore) {
 }
 
 async function setupTwo(win) {
-  await win.evaluate(() => window.deck.updateSettings({ closeBehavior: 'tray' }));
+  // 1.3.0: estes testes medem o segundo plano SEM o 🎮 Modo jogo (que liga sozinho ao minimizar; ver modo-jogo.spec.js)
+  await win.evaluate(() => window.deck.updateSettings({ closeBehavior: 'tray', gameMode: { auto: false, frozenSec: 2, runSec: 1 } }));
   const a = await win.evaluate((u) => window.deck.addAccount('Contador', u), `${base}a`);
   const b = await win.evaluate((u) => window.deck.addAccount('Outra', u), `${base}b`);
   await expect.poll(async () => Object.values((await getState(win)).status).filter((x) => x.status === 'ok').length, { timeout: 30_000 }).toBe(2);
@@ -217,6 +218,7 @@ test("fechar no X com closeBehavior 'quit' encerra o app", async () => {
 test('--hidden: a janela não aparece, as contas já sobem estacionadas e rodam; abrir traz tudo de volta', async () => {
   const first = await launch();
   const id = (await first.win.evaluate((u) => window.deck.addAccount('Contador', u), `${base}h`)).id;
+  await first.win.evaluate(() => window.deck.updateSettings({ gameMode: { auto: false, frozenSec: 2, runSec: 1 } })); // 1.3.0: sem Modo jogo
   await acceptDialogs(first.app); // B4 (rodada 5): ligar o início com o Windows pede confirmação nativa
   await first.win.evaluate(() => window.deck.updateSettings({ startWithWindows: true }));
   expect(await first.app.evaluate(() => globalThis.__multideckLoginItem)).toEqual({ openAtLogin: true, args: ['--hidden'], name: 'IdleStack' });

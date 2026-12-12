@@ -209,8 +209,8 @@ describe('rodada 3: compatibilidade com config.json da rodada 1', () => {
       pendingDeletes: [],
     });
     expect(cfg.accounts).toEqual([
-      { ...rodada1.accounts[0], url: 'https://pokeidle.io/app', groupId: null, fit: true, memLimitMB: null, lives: NO_LIVES },
-      { ...rodada1.accounts[1], groupId: null, fit: true, memLimitMB: null, lives: NO_LIVES },
+      { ...rodada1.accounts[0], url: 'https://pokeidle.io/app', groupId: null, fit: true, memLimitMB: null, alwaysNormal: false, lives: NO_LIVES },
+      { ...rodada1.accounts[1], groupId: null, fit: true, memLimitMB: null, alwaysNormal: false, lives: NO_LIVES },
     ]);
     // ida e volta pelo disco: estável
     s.update(() => {});

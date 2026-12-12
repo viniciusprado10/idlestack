@@ -626,6 +626,7 @@ test('menu de contexto: clique direito no jogo monta os itens; "Editar conta…"
     'Reiniciar conta (otimização completa)', // rodada 3
     '---',
     'Silenciar',
+    'Rodar sempre normal (fora do Modo jogo)', // 1.3.0
     'Editar conta…',
     'Limpar dados desta conta…',
   ]);

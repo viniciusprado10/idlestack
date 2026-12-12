@@ -29,7 +29,8 @@ import {
   webPrefsForUi,
 } from './security.js';
 import { ResourceMonitor } from './resources.js';
-import { AutoOptimizer, Optimizer } from './optimizer.js';
+import { AutoOptimizer, Optimizer, lifecycleAttached } from './optimizer.js';
+import { GameModeController } from './gamemode.js';
 import { ExtensionError, ExtensionManager } from './extensions/manager.js';
 import {
   CLOSE_DIALOG,
@@ -119,6 +120,7 @@ let appInstaller = null; // rodada 9: "Atualizar agora" (app-download.js)
 let phone = null; // rodada 9: avisos no celular via ntfy (notify-ntfy.js)
 let lives = null; // 1.2.0: lives da Twitch/Kick por conta de jogo (lives.js)
 let livesWin = null; // janela "Lives"
+let gameMode = null; // 1.3.0: 🎮 Modo jogo (gamemode.js)
 let trayKey = '';
 let quitting = false; // app saindo: o X não pergunta e nenhuma conta liga mais (B5)
 let askingClose = false;
@@ -180,12 +182,18 @@ function state() {
     appUpdate: appUpdate ? { ...appUpdate.info(), install: appInstaller?.info() ?? null } : null,
     paused: isPaused(),
     livesOpen: lives?.openCount ?? 0, // 1.2.0: botão "📺 Lives" mostra quantas estão abertas
+    gameMode: gameMode?.info() ?? null, // 1.3.0: botão "🎮 Modo jogo" (ligado/desligado, quantas congelando)
   };
 }
 
 /** Pausar tudo / Retomar (botão, bandeja, Ctrl+Shift+P). */
 function togglePause() {
   pauser?.toggle().catch(() => {});
+}
+
+/** 🎮 Modo jogo (botão, bandeja, Ctrl+Shift+G). */
+function toggleGameMode() {
+  Promise.resolve(gameMode?.toggle()).catch(() => {});
 }
 
 /** Ações que precisam da página da conta viva recusam durante a pausa. */
@@ -484,7 +492,7 @@ function trayImage(alert) {
 
 function trayModel() {
   const status = accounts.snapshot();
-  return trayMenuModel(store.data, status, { paused: isPaused(), attention: attentionIds(store.data, status, isPaused()).length });
+  return trayMenuModel(store.data, status, { paused: isPaused(), attention: attentionIds(store.data, status, isPaused()).length, gameMode: gameMode?.on === true });
 }
 
 /** Bandeja e bloqueio de suspensão acompanham o estado (só reconstrói o menu quando algo mudou). */
@@ -522,6 +530,7 @@ function runTrayAction(action, arg) {
       accounts.focusView(arg);
     }
   } else if (action === 'toggle-pause') togglePause();
+  else if (action === 'toggle-game-mode') toggleGameMode();
   else if (action === 'start-all') setAllRunning(true);
   else if (action === 'stop-all') setAllRunning(false);
   // I-c (rodada 5): mesmo vindo de um menu nativo, o pedido passa pelo validador do IPC (o clique já é o gesto
@@ -539,6 +548,7 @@ function trayInfo() {
     tooltip: model.tooltip,
     alert: model.alert,
     pauseItem: { label: pause.label, enabled: pause.enabled },
+    gameModeItem: (({ label, checked, accelerator }) => ({ label, checked, accelerator }))(model.items.find((i) => i.action === 'toggle-game-mode')),
     accounts: model.items.filter((i) => i.action === 'account').map((i) => i.label),
   };
 }
@@ -569,8 +579,10 @@ function requestQuit() {
 /** Janela principal minimizada ou escondida → views no estacionamento; de volta → na janela principal. */
 function syncParking() {
   if (!win || win.isDestroyed() || !accounts) return;
-  if (win.isMinimized() || !win.isVisible()) accounts.park();
+  const hidden = win.isMinimized() || !win.isVisible();
+  if (hidden) accounts.park();
   else accounts.unpark();
+  gameMode?.autoSync(hidden); // 1.3.0: liga sozinho ao minimizar/ir para a bandeja (se a opção estiver ligada)
 }
 
 /**
@@ -956,6 +968,12 @@ const handlers = {
     openLivesWindow();
     return true;
   },
+  // 1.3.0: 🎮 Modo jogo ligado à mão (fica ligado ao voltar a janela) ou desligado (tudo volta ao normal na hora)
+  'app:gameMode': async ({ on }) => {
+    if (on) gameMode.enable('manual');
+    else await gameMode.disable();
+    return gameMode.info();
+  },
   // rodada 9: só a versão que o próprio main achou (nunca da UI); baixa, confere os dois SHA-256 e pergunta
   'app:installUpdate': () => {
     const v = appUpdate?.info().available;
@@ -1001,6 +1019,7 @@ function applySettings(patch) {
     if (appUpdates) d.appUpdates = { ...d.appUpdates, ...appUpdates };
   });
   if ('startWithWindows' in patch) applyLoginItem();
+  if ('gameMode' in patch) gameMode?.settingsChanged();
   refresh();
   return true;
 }
@@ -1060,6 +1079,10 @@ function runShortcut(action) {
   }
   if (action.type === 'toggle-pause') {
     togglePause();
+    return;
+  }
+  if (action.type === 'toggle-game-mode') {
+    toggleGameMode();
     return;
   }
   if (action.type === 'reload') {
@@ -1188,6 +1211,7 @@ function showContextMenu(wc, id, params) {
     canGoBack: nav.canGoBack(),
     canGoForward: nav.canGoForward(),
     muted: acc.muted,
+    alwaysNormal: acc.kind === 'live' ? null : acc.alwaysNormal === true,
     extensions: extensionPagesFor(id),
     actions: {
       back: () => !wc.isDestroyed() && nav.goBack(),
@@ -1199,6 +1223,10 @@ function showContextMenu(wc, id, params) {
         if (current) handlers['accounts:update']({ id, muted: !current.muted });
       },
       edit: () => sendUiCommand({ type: 'edit-account', id }),
+      toggleAlwaysNormal: () => {
+        const current = store.data.accounts.find((a) => a.id === id);
+        if (current) handlers['accounts:update']({ id, alwaysNormal: !current.alwaysNormal });
+      },
       optimizeLight: () => optimizer.run(id, 'light', 'manual').catch((err) => showOptimizeError(err).catch(() => {})),
       optimizeFull: () => confirmRestart(id).catch((err) => showOptimizeError(err).catch(() => {})),
       clearData: () => confirmClearData(id).catch(() => {}),
@@ -1216,7 +1244,10 @@ function wireAccountContents(wc, id) {
   // o Chromium foca sozinho a conta que carrega/recarrega (bug 1 da rodada 2).
   wc.on('input-event', (_e, input) => {
     // clique ou tecla: a otimização automática não reinicia uma conta que está sendo usada
-    if (USER_INPUT.has(input.type)) auto?.noteInput(id);
+    if (USER_INPUT.has(input.type)) {
+      auto?.noteInput(id);
+      gameMode?.noteInput(id); // Modo jogo: a conta usada retoma na hora e roda normal por alguns segundos
+    }
     if (input.type !== 'mouseDown') return;
     accounts.clearPendingFocus();
     if (store.data.accounts.some((a) => a.id === id)) setFocused(id);
@@ -1352,6 +1383,8 @@ app.whenReady().then(() => {
     prepare: (id) => (extensions?.enabledFor(id).length || extensions?.hasLoaded(id) ? extensions.prepare(id) : null),
     createParkWindow,
     live: LIVE_OPTIONS,
+    beforeClose: (id) => gameMode?.wake(id) ?? null, // 1.3.0: página congelada volta a rodar antes de fechar
+    isCycling: (id) => gameMode?.cycling(id) === true,
   });
   if (START_HIDDEN) accounts.park(); // as contas já nascem estacionadas
   lives = new LiveManager({
@@ -1361,6 +1394,21 @@ app.whenReady().then(() => {
     onChange: pushState, // janela Lives, contador do botão 📺 na UI principal e bloqueio de suspensão
     ...LIVES_OPTIONS,
   });
+  // 1.3.0: 🎮 Modo jogo — contas ligadas e lives abertas; congelamento em ciclos, sem desenhar e prioridade baixa
+  gameMode = new GameModeController({
+    listTargets: () => [
+      ...[...accounts.runtimes.values()].map((rt) => ({ id: rt.acc.id, kind: 'account', acc: rt.acc, wc: rt.view.webContents })),
+      ...[...(lives?.runs.values() ?? [])].map((rt) => ({ id: `live|${rt.key}`, kind: 'live', wc: rt.view.webContents })),
+    ],
+    getSettings: () => store.data.gameMode,
+    isPaused,
+    pidsOf: (wc) => [wc.getOSProcessId(), ...(wc.mainFrame?.framesInSubtree ?? []).map((f) => f.osProcessId)],
+    appPids: () => new Set(app.getAppMetrics().map((m) => m.pid)),
+    setNoPaint: (on) => accounts.setNoPaint(on),
+    reshow: (id) => accounts.reshow(id),
+    onChange: pushState,
+  });
+  if (START_HIDDEN) gameMode.autoSync(true);
   createTray();
   applyLoginItem();
   for (const ev of ['display-added', 'display-removed', 'display-metrics-changed']) screen.on(ev, onDisplaysChanged); // M1
@@ -1378,6 +1426,22 @@ app.whenReady().then(() => {
       trayMenu: tray && !tray.isDestroyed() ? trayInfo() : null,
       windowPlan,
     });
+    // 1.3.0: estado do Modo jogo para os e2e (ciclo, prioridade, erros)
+    // O e2e da medição roda SEM o Playwright ligado às páginas (a emulação de foco do Playwright impede o Chromium de
+    // congelar): fala com o main pelo inspetor do Node (só em desenvolvimento) e usa estas funções.
+    globalThis.__idlexGameMode = {
+      snapshot: () => gameMode.snapshot(),
+      priorityOf: (pid) => os.getPriority(pid),
+      set: (on) => handlers['app:gameMode'](validate('app:gameMode', { on })),
+      addAccount: (name, url) => handlers['accounts:add'](validate('accounts:add', { name, url })),
+      updateAccount: (patch) => handlers['accounts:update'](validate('accounts:update', patch)),
+      status: () => accounts.snapshot(),
+      pidOf: (id) => accounts.contentsOf(id)?.getOSProcessId() ?? null,
+      titleOf: (id) => accounts.contentsOf(id)?.getTitle() ?? null, // a página falsa do e2e publica os contadores no título
+      cpuSeconds: () => Object.fromEntries(app.getAppMetrics().map((m) => [m.pid, m.cpu.cumulativeCPUUsage])),
+      lifecycleAttached: (id) => lifecycleAttached(accounts.contentsOf(id)),
+      quit: () => requestQuit(),
+    };
     // 1.2.0: estado das lives para os e2e (o que está aberto, janela de fora da tela e "Abrir no navegador")
     globalThis.__idlexLives = {
       snapshot: () => lives.snapshot(),
@@ -1511,10 +1575,12 @@ function startResources() {
       accounts.setOptimization(id, record);
       if (record.reason === 'manual') auto.recordManual(id, record.mode, record.at);
     },
+    hold: (id) => gameMode?.hold(id) ?? null, // 1.3.0: a conta sai do ciclo do Modo jogo durante a otimização
   });
   auto = new AutoOptimizer({
     run: (id, mode, reason) => optimizer.run(id, mode, reason),
-    isBusy: (id) => optimizer.isBusy(id),
+    // 1.3.0: conta congelando no Modo jogo não entra na otimização automática (a amostra não vale)
+    isBusy: (id) => optimizer.isBusy(id) || gameMode?.cycling(id) === true,
     setNote: (id, note) => accounts.setAutoNote(id, note),
   });
   monitor = new ResourceMonitor({
@@ -1545,6 +1611,7 @@ app.on('before-quit', (event) => {
   clearStartTimers();
   clearTimeout(alertTimer); // sair (as contas fecham) não vira aviso de queda
   monitor?.stop();
+  gameMode?.disable().catch(() => {}); // 1.3.0: nada sai congelado (cada página também é retomada antes de fechar)
   store?.flush();
   extensions?.closeAll();
   extensions?.stopWatching();

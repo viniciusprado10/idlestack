@@ -21,6 +21,7 @@ import {
   sanitizeExtPage,
 } from './config.js';
 import { MAX_CHANNELS, isChannelName } from '../shared/live.js';
+import { FROZEN_SEC_MAX, FROZEN_SEC_MIN, RUN_SEC_MAX, RUN_SEC_MIN, isFrozenSec, isRunSec } from '../shared/game-mode.js';
 import { MAX_LIVES_PER_ACCOUNT, MAX_OPEN_MAX, MAX_OPEN_MIN, RECHECK_MAX, RECHECK_MIN, isLiveChannel, isPlatform } from '../shared/lives.js';
 
 /** Origens de instalação de extensão (o caminho do arquivo/pasta é escolhido no diálogo nativo do main). */
@@ -142,6 +143,7 @@ export const VALIDATORS = {
     if (has(p, 'zoom')) out.zoom = zoom(p.zoom);
     if (has(p, 'memLimitMB')) out.memLimitMB = memLimit(p.memLimitMB);
     if (has(p, 'channels')) out.channels = channelList(p.channels);
+    if (has(p, 'alwaysNormal')) out.alwaysNormal = bool(p.alwaysNormal, 'alwaysNormal');
     return out;
   },
   'accounts:optimize': (p) => {
@@ -226,6 +228,13 @@ export const VALIDATORS = {
     if (has(p, 'appUpdates')) out.appUpdates = { check: bool(obj(p.appUpdates).check, 'appUpdates.check') };
     // rodada 9: avisos no celular (ntfy). Objeto completo; ligado exige tópico válido
     if (has(p, 'phone')) out.phone = phoneSettings(p.phone);
+    // 1.3.0: Modo jogo ({ auto, frozenSec, runSec }, os três obrigatórios, dentro dos limites)
+    if (has(p, 'gameMode')) {
+      const g = obj(p.gameMode);
+      if (!isFrozenSec(g.frozenSec)) fail(`tempo congelado deve ficar entre ${FROZEN_SEC_MIN} e ${FROZEN_SEC_MAX} s`);
+      if (!isRunSec(g.runSec)) fail(`tempo rodando deve ficar entre ${RUN_SEC_MIN} e ${RUN_SEC_MAX} s`);
+      out.gameMode = { auto: bool(g.auto, 'gameMode.auto'), frozenSec: Math.round(g.frozenSec * 2) / 2, runSec: Math.round(g.runSec * 2) / 2 };
+    }
     return out;
   },
   // rodada 6: backup de configurações. Sem dados: o caminho do arquivo é escolhido no diálogo nativo do main
@@ -244,6 +253,8 @@ export const VALIDATORS = {
   'app:copyPixCode': (p) => noPayload(p),
   // 1.2.0: abre (ou traz para frente) a janela "Lives", sem dados
   'app:openLives': (p) => noPayload(p),
+  // 1.3.0: liga/desliga o Modo jogo ({ on })
+  'app:gameMode': (p) => ({ on: bool(obj(p).on, 'on') }),
   // rodada 9: ntfy — novo tópico (gerado no main), copiar o tópico e o teste (servidor/tópico do formulário)
   'ntfy:newTopic': (p) => noPayload(p),
   'ntfy:copyTopic': (p) => ({ topic: topicOf(obj(p).topic) }),

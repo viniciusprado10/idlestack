@@ -42,6 +42,7 @@ export function buildBackup(config, now = new Date()) {
       closeBehavior: config.closeBehavior,
       defaultMemLimitMB: config.defaultMemLimitMB,
       alerts: { enabled: config.alerts?.enabled !== false, sound: config.alerts?.sound === true },
+      gameMode: config.gameMode, // 1.3.0: Modo jogo (liga sozinho, ciclo)
     },
     groups: groups.map((g) => ({ name: g.name, collapsed: g.collapsed === true })),
     accounts: accounts.map((a) => ({
@@ -54,6 +55,7 @@ export function buildBackup(config, now = new Date()) {
       muted: a.muted,
       memLimitMB: a.memLimitMB,
       running: a.running,
+      ...(a.alwaysNormal === true ? { alwaysNormal: true } : {}), // 1.3.0
     })),
     extensions: (config.extensions ?? []).map((e) => ({
       id: e.id,
@@ -118,6 +120,7 @@ export function planImport(current, raw, newId = () => crypto.randomUUID()) {
     if (Object.hasOwn(s, key)) base[key] = s[key];
   }
   if (s.alerts && typeof s.alerts === 'object') base.alerts = { enabled: s.alerts.enabled !== false, sound: s.alerts.sound === true };
+  if (s.gameMode && typeof s.gameMode === 'object') base.gameMode = s.gameMode; // saneado pelo sanitizeConfig
 
   // grupos: mesmo nome (sem diferenciar maiúsculas) = o existente
   const groupIds = [];
@@ -154,6 +157,7 @@ export function planImport(current, raw, newId = () => crypto.randomUUID()) {
       zoom: a.zoom,
       color: a.color,
       memLimitMB: a.memLimitMB,
+      alwaysNormal: a.alwaysNormal === true,
     });
   }
 

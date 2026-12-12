@@ -208,6 +208,8 @@ export function accountPatch(acc, values, groups = []) {
   if (values.memLimitMB === null || isValidMemLimit(values.memLimitMB)) {
     if (values.memLimitMB !== normalizeMemLimit(acc.memLimitMB)) patch.memLimitMB = values.memLimitMB;
   }
+  // 1.3.0: "Rodar sempre normal (fora do Modo jogo)"; undefined = campo não veio
+  if (typeof values.alwaysNormal === 'boolean' && values.alwaysNormal !== (acc.alwaysNormal === true)) patch.alwaysNormal = values.alwaysNormal;
   return Object.keys(patch).length ? { id: acc.id, ...patch } : null;
 }
 

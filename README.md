@@ -19,8 +19,11 @@ Código aberto, sem telemetria: além do tráfego dos próprios jogos, só consu
 - **Otimização de memória**: o botão 🧹 reabre a conta num processo novo, na mesma página e com o mesmo login, e
   libera de verdade a memória acumulada (ex.: de 1 GB para 200 MB). No **automático**, quando a conta passa do limite
   de RAM que você definir, ele tenta primeiro uma limpeza leve, sem recarregar o jogo.
-- **Roda minimizado ou na bandeja** sem o jogo desacelerar. Fechar no X pode perguntar, ir para a bandeja ou sair.
+- **Roda minimizado ou na bandeja** sem o jogo desacelerar (se você desligar o "ligar sozinho" do 🎮 Modo jogo no ⚙). Fechar no X pode perguntar, ir para a bandeja ou sair.
   Opção de **iniciar com o Windows** (escondido na bandeja, religando as contas que estavam ligadas).
+- **🎮 Modo jogo** (botão, menu da bandeja ou **Ctrl+Shift+G**; liga sozinho ao minimizar): congela os jogos em
+  ciclos, para de desenhar a tela deles e baixa a prioridade no Windows, para sobrar processador e placa de vídeo para
+  outro jogo. As lives continuam andando.
 - **Pausar tudo** (botão, menu da bandeja ou **Ctrl+Shift+P**): fecha os jogos sem desligar as contas, para liberar o
   PC; **Retomar** abre tudo de novo.
 - **Alertas** do Windows quando uma conta cai, trava ou fica sem conexão (e quando volta), com ícone de atenção na
@@ -136,12 +139,36 @@ para `extensoes/evo-assistente`. Detalhes, limites e o aviso sobre os termos do 
 - Fuses do Electron conferidos no executável a cada build (`scripts/dist.js`): sem `RunAsNode`, `NODE_OPTIONS` e
   inspetor; integridade do `app.asar` validada; `file://` sem privilégios extras. O app instalado recusa qualquer
   argumento de linha de comando além de `--hidden` (início com o Windows) e `--updated` (reaberto pelo instalador).
+- 🎮 Modo jogo: o depurador do Chromium só congela/retoma a página (um método, dois estados fixos), nunca lê nada;
+  a prioridade só muda nos processos das próprias contas e volta ao normal ao sair do modo (S38).
 - Downloads das páginas das contas são bloqueados (aviso "download bloqueado" na célula).
 - Cada célula mostra o endereço atual da conta, vindo do app e não da página: 🔒 = https, ⚠ = sem https. Popups de
   login têm o título fixo "endereço — conta".
 - O app distribuído recusa porta de depuração e inspetor do Node; os jogos não veem que estão num app Electron.
 - Requisitos e testes de segurança em [docs/SEGURANCA.md](docs/SEGURANCA.md); arquitetura em
   [docs/ARQUITETURA.md](docs/ARQUITETURA.md).
+
+## 🎮 Modo jogo
+
+Para jogar outra coisa pesada (ou só usar o PC) com o IdleStack aberto sem fechar nada:
+
+- **O que faz**: (1) congela cada jogo em ciclos — por padrão **2 s parado, 1 s rodando** — pelo próprio Chromium
+  (`Page.setWebLifecycleState`), com os ciclos das contas desencontrados; (2) com o IdleStack minimizado ou na
+  bandeja, as contas **param de desenhar** a tela (sem quadros para a placa de vídeo); (3) baixa a **prioridade** dos
+  processos das contas para "abaixo do normal" no Windows. Jogos que contam o tempo pelo relógio recuperam o atraso
+  quando voltam a rodar; jogos que só avançam com a página rodando andam mais devagar enquanto o modo estiver ligado.
+- **Como ligar**: botão **🎮 Modo jogo** na barra (o ⓘ ao lado explica), **Ctrl+Shift+G** ou o menu da bandeja.
+  Por padrão **liga sozinho** ao minimizar ou ir para a bandeja e desliga ao voltar (⚙ → Modo jogo); ligado à mão,
+  fica ligado até você desligar. No ⚙ dá para ajustar o ciclo (congelado 1–10 s, rodando 0,5–5 s).
+- **Lives** (janela 📺 Lives e contas "Live (Kick)") **nunca congelam nem param de desenhar** — os pontos dependem do
+  vídeo andando —; só ficam com prioridade baixa.
+- **Exceção por conta**: "Rodar sempre normal (fora do Modo jogo)" no Editar conta ou no botão direito da conta.
+- Clicou ou digitou numa conta? Ela volta a rodar na hora e fica normal por 10 s. Ao desligar o modo, Pausar tudo,
+  desligar a conta ou sair do app, toda página volta a rodar antes (o jogo grava ao sair), a prioridade volta ao
+  normal e o depurador é solto. Enquanto uma conta congela, o alerta de "travou" e a otimização automática de RAM
+  ignoram essa conta (não há falso alerta).
+- Medido (e2e com página de teste que gasta CPU): **~64% → ~22% de um núcleo por conta (queda de ~65%)**, a conta
+  "normal" ficou em ~64%; minimizado, a animação caiu de ~60 para ~2 quadros/s.
 
 ## Lives da Twitch e da Kick
 

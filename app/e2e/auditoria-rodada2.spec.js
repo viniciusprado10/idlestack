@@ -123,9 +123,10 @@ test('M3: "Limpar dados" sai da página antes de apagar e volta com sessão nova
     globalThis.__lastMenu.find((i) => i.label === 'Limpar dados desta conta…').click();
   }, base);
 
+  // 1.3.0: espera o cookie NOVO (antes o poll aceitava o cookie antigo, ainda não apagado, e o teste oscilava)
   await expect
     .poll(async () => (await cookies(app, a.id)).map((c) => `${c.name}=${c.value}`).join(';'), { timeout: 15_000 })
-    .toMatch(/^acct=/);
+    .toMatch(new RegExp(`^acct=(?!${before.value.replace(/[^\w]/g, '\\$&')}$)`));
   const after = await cookies(app, a.id);
   expect(after).toHaveLength(1); // nada do "save" do pagehide
   expect(after[0].value).not.toBe(before.value); // o servidor viu um visitante novo

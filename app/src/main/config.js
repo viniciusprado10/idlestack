@@ -3,6 +3,7 @@
 import { defaultPhone, sanitizePhone } from './notify-ntfy.js';
 import { channelUrl, sanitizeChannels } from '../shared/live.js';
 import { LIVES_DEFAULTS, sanitizeAccountLives, sanitizeLivesSettings } from '../shared/lives.js';
+import { GAME_MODE_DEFAULTS, sanitizeGameMode } from '../shared/game-mode.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -44,6 +45,7 @@ export function defaults() {
     defaultMemLimitMB: null, // limite de RAM herdado pelas contas novas (null = sem limite)
     alerts: { enabled: true, sound: false }, // rodada 6: avisos do Windows quando uma conta cai e quando volta
     phone: defaultPhone(), // rodada 9: avisos no celular via ntfy (desligado; notify-ntfy.js)
+    gameMode: { ...GAME_MODE_DEFAULTS }, // 1.3.0: Modo jogo (liga sozinho ao minimizar; ciclo congelada/rodando)
     lives: { ...LIVES_DEFAULTS }, // 1.2.0: limite global de lives abertas, reconferir encerradas, limite de RAM por live
     window: { x: null, y: null, width: 1280, height: 800, maximized: false }, // x/y null = centralizada
     groups: [],
@@ -123,6 +125,7 @@ export function sanitizeAccount(raw, index = 0, groupIds = null) {
     zoom: clamp(raw.zoom, ZOOM_MIN, ZOOM_MAX, 1),
     color: COLORS.includes(raw.color) ? raw.color : COLORS[index % COLORS.length],
     memLimitMB: sanitizeMemLimit(raw.memLimitMB),
+    alwaysNormal: raw.alwaysNormal === true, // 1.3.0: fora do Modo jogo (nunca congela nem perde prioridade)
     // 1.2.0: lives da Twitch/Kick da conta de jogo (a conta "Live (Kick)" antiga segue com os canais dela)
     ...(live ? { kind: 'live', channels } : { lives: sanitizeAccountLives(raw.lives) }),
   };
@@ -250,6 +253,7 @@ export function sanitizeConfig(raw) {
       sound: raw.alerts?.sound === true,
     },
     phone: sanitizePhone(raw.phone),
+    gameMode: sanitizeGameMode(raw.gameMode),
     lives: sanitizeLivesSettings(raw.lives),
     window: {
       x: coord(win.x),

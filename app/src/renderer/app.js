@@ -37,6 +37,7 @@ import {
   optimizeAllProgress,
   optimizeAllSummary,
 } from '../shared/resources.js';
+import { FROZEN_SEC_MAX, FROZEN_SEC_MIN, RUN_SEC_MAX, RUN_SEC_MIN, gameModeButtonModel, isFrozenSec, isRunSec, sanitizeGameMode } from '../shared/game-mode.js';
 import { PAUSE_NOTICE, PAUSE_NOTICE_DETAIL, PAUSED_ACTION_HINT, PAUSED_CELL_TEXT, accountStatusKey, pauseButtonModel } from '../shared/pause-ui.js';
 import { blockChoices, extensionButtons, folderNoteText, hhmm, parseHostInput, pendingUpdateCount, reloadNotice, reportLines, sourceLabel, updateSummary } from '../shared/extensions-ui.js';
 
@@ -58,6 +59,7 @@ const STATUS_LABEL = {
 
 let state = { config: { accounts: [], groups: [], layout: 'grid', audioMode: 'focused' }, status: {} };
 let overlayOpen = false;
+let tipOpen = false; // 1.3.0: dica do 🎮 Modo jogo aberta (as views das contas saem da frente, como num diálogo)
 let looseCollapsed = false; // "Sem grupo" não é um grupo salvo: recolher fica só na sessão
 let dragId = null;
 let sidebarStale = false; // estado chegou durante um arraste: redesenha ao terminar
@@ -647,6 +649,7 @@ function renderToolbar() {
   paintUpdate();
   paintOptimizeAll();
   paintPause(running.length);
+  paintGameMode();
 }
 
 // ---- versão nova (rodada 8) e "Atualizar agora" (rodada 9): o main manda só o número e o progresso
@@ -720,6 +723,40 @@ $('#pause-resume').addEventListener('click', () => {
   if (isPaused()) act(() => deck.resumeAll());
 });
 
+// ---- 🎮 Modo jogo (1.3.0): botão com estado, dica ⓘ (clique, foco ou teclado; o title cobre o mouse) e Ctrl+Shift+G
+const btnGameMode = $('#btn-game-mode');
+const gameTip = $('#game-mode-tip');
+const gameInfo = $('#game-mode-info');
+
+function paintGameMode() {
+  const m = gameModeButtonModel(state.gameMode);
+  setText(btnGameMode, m.text);
+  setAttr(btnGameMode, 'title', m.title);
+  setAttr(btnGameMode, 'aria-pressed', m.pressed ? 'true' : 'false');
+  btnGameMode.classList.toggle('active', m.pressed);
+}
+btnGameMode.addEventListener('click', () => act(() => deck.setGameMode(state.gameMode?.on !== true)));
+
+function setTip(open) {
+  if (tipOpen === open) return;
+  tipOpen = open;
+  setHidden(gameTip, !open);
+  setAttr(gameInfo, 'aria-expanded', open ? 'true' : 'false');
+  scheduleBounds(); // a dica fica sobre a área dos jogos: as views saem da frente enquanto ela está aberta
+}
+gameInfo.addEventListener('focus', () => setTip(true));
+gameInfo.addEventListener('blur', () => setTip(false));
+gameInfo.addEventListener('click', () => setTip(!tipOpen));
+gameInfo.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && tipOpen) {
+    e.preventDefault();
+    setTip(false);
+  } else if ((e.key === 'Enter' || e.key === ' ') && !tipOpen) {
+    e.preventDefault();
+    setTip(true);
+  }
+});
+
 async function optimizeAll() {
   if (optimizingAll || !hasOptimize()) return;
   const ids = optimizeAllTargets(cfg());
@@ -780,7 +817,7 @@ function scheduleBounds() {
 
 function sendBounds() {
   const bounds = {};
-  if (!overlayOpen) {
+  if (!overlayOpen && !tipOpen) {
     for (const host of stage.querySelectorAll('.view-host')) {
       const r = host.getBoundingClientRect();
       if (r.width > 0 && r.height > 0) {
@@ -897,6 +934,7 @@ function openAccountDialog(id = null) {
   // Conta nova começa com o limite padrão do deck.
   memInput.value = memLimitInputValue(acc ? acc.memLimitMB : cfg().defaultMemLimitMB);
   checkMemLimit();
+  $('#account-normal').checked = acc?.alwaysNormal === true;
   showDialog(dlgAccount);
   formAccount.elements.namedItem('name').focus();
 }
@@ -911,6 +949,7 @@ function syncAccountKind() {
   $('#account-url-label').hidden = live;
   formAccount.elements.namedItem('url').required = !live;
   $('#account-live').hidden = !live;
+  $('#account-normal-label').hidden = live; // conta live já fica fora do congelamento
 }
 for (const r of formAccount.elements.namedItem('kind')) r.addEventListener('change', syncAccountKind);
 
@@ -944,6 +983,7 @@ formAccount.addEventListener('submit', async (e) => {
     return;
   }
   values.memLimitMB = limit.value;
+  if (!live) values.alwaysNormal = $('#account-normal').checked;
   try {
     if (editingId) {
       const acc = findAcc(editingId);
@@ -957,7 +997,7 @@ formAccount.addEventListener('submit', async (e) => {
         : await deck.addAccount(values.name.trim(), values.url.trim(), values.groupId);
       // o grupo já vai na criação; cor e limite de RAM (se diferentes dos padrões) seguem num update
       const patch = acc?.id
-        ? accountPatch(acc, { color: values.color, groupId: values.groupId, memLimitMB: values.memLimitMB }, groupsOf())
+        ? accountPatch(acc, { color: values.color, groupId: values.groupId, memLimitMB: values.memLimitMB, alwaysNormal: values.alwaysNormal }, groupsOf())
         : null;
       if (patch) await deck.updateAccount(patch);
     }
@@ -1067,6 +1107,7 @@ function openSettingsDialog() {
   $('#settings-app-updates').checked = cfg().appUpdates?.check !== false;
   fillAlertFields();
   fillPhoneFields();
+  fillGameModeFields();
   $('#settings-backup-status').hidden = true;
   showDialog(dlgSettings);
   $('#settings-close').focus();
@@ -1080,6 +1121,23 @@ function fillAlertFields() {
 $('#settings-alerts').addEventListener('change', () => {
   $('#settings-alerts-sound').disabled = !$('#settings-alerts').checked;
 });
+
+// 1.3.0: 🎮 Modo jogo (liga sozinho; ciclo congelado/rodando)
+function fillGameModeFields() {
+  const g = sanitizeGameMode(cfg().gameMode);
+  $('#settings-game-auto').checked = g.auto;
+  $('#settings-game-frozen').value = String(g.frozenSec).replace('.', ',');
+  $('#settings-game-run').value = String(g.runSec).replace('.', ',');
+}
+/** Campos do ciclo validados; erro legível (com vírgula ou ponto). */
+function gameModeForm() {
+  const num = (input) => Number(String(input.value).trim().replace(',', '.'));
+  const frozenSec = num($('#settings-game-frozen'));
+  const runSec = num($('#settings-game-run'));
+  if (!isFrozenSec(frozenSec)) throw new Error(`Modo jogo: congelado deve ficar entre ${FROZEN_SEC_MIN} e ${FROZEN_SEC_MAX} s.`);
+  if (!isRunSec(runSec)) throw new Error(`Modo jogo: rodando deve ficar entre ${String(RUN_SEC_MIN).replace('.', ',')} e ${RUN_SEC_MAX} s.`);
+  return { auto: $('#settings-game-auto').checked, frozenSec, runSec };
+}
 
 // rodada 9: avisos no celular (ntfy)
 const phoneEventBoxes = () => [...document.querySelectorAll('[data-phone-event]')];
@@ -1141,6 +1199,7 @@ $('#form-settings').addEventListener('submit', async (e) => {
       extensionUpdates: { check: $('#settings-ext-updates').checked },
       appUpdates: { check: $('#settings-app-updates').checked },
       phone: phoneForm(),
+      gameMode: gameModeForm(),
     });
     dlgSettings.close();
   } catch (err) {

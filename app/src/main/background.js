@@ -197,7 +197,7 @@ export function accountStatusText(acc, status, paused = false) {
  * open, account (arg = id), toggle-pause, start-all, stop-all, sound (arg = modo), login, quit.
  * paused: "Pausar tudo" ativo (as contas aparecem como pausadas e o item vira "Retomar").
  */
-export function trayMenuModel(config, status, { paused = false, attention = 0 } = {}) {
+export function trayMenuModel(config, status, { paused = false, attention = 0, gameMode = false } = {}) {
   const accounts = config?.accounts ?? [];
   const running = runningCount(config);
   const items = [{ label: 'Abrir IdleStack', action: 'open' }, { type: 'separator' }];
@@ -209,6 +209,8 @@ export function trayMenuModel(config, status, { paused = false, attention = 0 } 
   items.push(
     { type: 'separator' },
     { label: paused ? TRAY_RESUME_LABEL : TRAY_PAUSE_LABEL, action: 'toggle-pause', enabled: paused || running > 0 },
+    // 1.3.0: 🎮 Modo jogo (também Ctrl+Shift+G com o IdleStack em foco)
+    { label: '🎮 Modo jogo', type: 'checkbox', checked: gameMode === true, accelerator: 'Ctrl+Shift+G', registerAccelerator: false, action: 'toggle-game-mode' },
     { label: 'Ligar todas', action: 'start-all', enabled: running < accounts.length },
     { label: 'Desligar todas', action: 'stop-all', enabled: running > 0 },
     { type: 'separator' },

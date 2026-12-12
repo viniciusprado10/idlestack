@@ -86,7 +86,22 @@ const RULES = [
   // das extensões (linha só com o texto, em manifest.js).
   { id: 'S11', re: /\bdebugger\b|\bsendCommand\b/, msg: 'depurador (CDP) fora de optimizer.js', allow: ['main/optimizer.js'], except: { 'main/extensions/manifest.js': /^\s*'debugger',\s*$/ } },
   // S11: métodos CDP que LEEM a página/conta não aparecem em lugar nenhum (nem no otimizador)
-  { id: 'S11', re: /['"`](Runtime|Network|Storage|DOMStorage|IndexedDB|Page|Target)\.[A-Za-z]/, msg: 'método CDP de leitura' },
+  // única exceção (1.3.0, Modo jogo): a constante do método de ciclo de vida em optimizer.js (só congela/retoma, com
+  // os dois estados fixos de LIFECYCLE_ALLOWLIST; não lê nada da página)
+  {
+    id: 'S11',
+    re: /['"`](Runtime|Network|Storage|DOMStorage|IndexedDB|Page|Target)\.[A-Za-z]/,
+    msg: 'método CDP de leitura',
+    except: { 'main/optimizer.js': /^const LIFECYCLE_METHOD = 'Page\.setWebLifecycleState';$/ },
+  },
+  // S38 (1.3.0): prioridade de processo só no Modo jogo (gamemode.js), numa linha exata (os pids vêm das contas/lives)
+  {
+    id: 'S38',
+    re: /setPriority\b/,
+    code: true,
+    msg: 'prioridade de processo fora do Modo jogo',
+    except: { 'main/gamemode.js': /^ {4}priority = \{ get: \(pid\) => os\.getPriority\(pid\), set: \(pid, p\) => os\.setPriority\(pid, p\) \},$/ },
+  },
   // modo de teste e2e "quieto" (quiet.js): a variável só é lida na expressão de quietModeEnabled (junto de
   // dev === true), e só o main.js liga o modo, dentro de if (QUIET_E2E) (ver também os blocos no fim)
   {
