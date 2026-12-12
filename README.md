@@ -142,19 +142,38 @@ para `extensoes/evo-assistente`. Detalhes, limites e o aviso sobre os termos do 
 - Requisitos e testes de segurança em [docs/SEGURANCA.md](docs/SEGURANCA.md); arquitetura em
   [docs/ARQUITETURA.md](docs/ARQUITETURA.md).
 
-## Lives da Kick
+## Lives da Twitch e da Kick
 
-Para jogos que dão recompensas a quem assiste lives: em **Nova conta**, escolha o tipo **Live (Kick)** e informe os
-canais em ordem de prioridade (um por linha; letras, números, `_` e `-`). A conta abre `https://kick.com/<canal>`
-na sua própria partição (faça login na Kick nela, se quiser), **sem som** por padrão, e respeita o limite de RAM, a
-otimização automática, o estacionamento e o "Pausar tudo". Se o canal estiver offline (nenhum vídeo tocando por
-~1 min), passa para o próximo; com todos offline, descarrega a página e reconfere a cada 5 min. A célula mostra o
-canal atual e o estado (ao vivo / offline / trocando).
+Para jogos que dão recompensas a quem assiste lives: clique em **📺 Lives** na barra. A janela de Lives tem:
 
-- O IdleStack **não clica em nada** (bônus de pontos incluso): os termos da Kick proíbem acesso automatizado e
-  bots. Ele só deixa a página aberta, como uma aba esquecida no navegador. Use por sua conta e risco.
-- Nenhuma rede própria: o tráfego é o da página da Kick. O app só confere, num mundo isolado, se o vídeo está
-  tocando; não lê chat, cookies nem tokens.
+- **Conta de jogo** (no topo): as lives abrem **no login dessa conta** (mesma partição isolada), então o login da
+  Twitch/Kick e os bônus de live do jogo ficam nela. Entre na plataforma pelo botão **Entrar na Twitch/Kick** (abre
+  a página de login da própria plataforma nessa conta; o IdleStack não lê cookie nem senha).
+- Abas **Twitch | Kick** com o número de lives de cada uma, **Ligar tudo** / **Desligar tudo** (só a aba aberta),
+  e a lista com nome do canal, estado (ao vivo / conferindo / encerrada / reserva / desligada), RAM, ligar/desligar e
+  remover. Arraste para mudar a ordem.
+- **Ordem e reserva**: ligada, só as primeiras ao vivo ficam abertas e as de baixo esperam (entram quando uma acaba);
+  desligada, todas abrem. Sempre até o **limite de lives abertas** (padrão **3** no app inteiro; cada conta pode ter
+  um limite menor em "Ajustes das lives"). O contador mostra "Lives abertas/total".
+- Área principal com a live escolhida e a barra: recarregar, som, endereço do canal, estado com explicação, pontos de
+  canal lidos da página (só leitura), **Abrir no navegador**.
+- Rodapé: **+ Abrir outra live** (aceita `nome`, `twitch.tv/nome` ou `kick.com/nome`; Twitch: 3–25 letras, números
+  ou `_`; Kick: até 25 letras, números, `_` ou `-`), **Copiar lista para outras contas** e o consumo das lives.
+
+Live encerrada (nenhum vídeo andando por ~1 min) é descarregada e reconferida a cada 5 min (ajustável); depois de
+uma raid, a página volta ao canal certo se ninguém mexer nela por 2 min. Sem som por padrão; as lives ficam numa
+janela fora da tela (como o estacionamento das contas) e seguem tocando com o IdleStack minimizado; **Pausar tudo**
+fecha as lives; acima de 1,5 GB uma live é recarregada (no máximo 1× a cada 10 min). Cada live usa de 300 MB a 1 GB.
+
+- O IdleStack **não clica em nada** (bônus de pontos incluso) e não infla visualizações: os termos da Twitch e da
+  Kick proíbem automação, bots e manipulação de audiência/pontos (resumo e links em
+  [docs/plano-lives.md](docs/plano-lives.md)). Ele só deixa a página aberta, como uma aba no navegador. Use por sua
+  conta e risco.
+- Nenhuma rede própria: o tráfego é o da página da Twitch/Kick, na partição da conta. O app só confere, num mundo
+  isolado, se o vídeo está tocando, o saldo de pontos mostrado e se há alguém logado; não lê chat, cookies nem tokens.
+- Contas do tipo antigo **Live (Kick)** (1.1.x) continuam funcionando como antes (com o login da Kick delas). Na
+  janela de Lives, "Trazer os canais de …" copia os canais delas para a Kick de uma conta de jogo; depois, se quiser,
+  remova a conta antiga.
 
 ## Avisos no celular (ntfy)
 

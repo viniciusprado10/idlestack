@@ -625,6 +625,7 @@ function renderToolbar() {
   // selo no botão 🧩 quando há atualização de extensão esperando revisão
   const ups = pendingUpdateCount(state.extensions);
   setText($('#btn-extensions'), ups ? `🧩 Extensões (${ups})` : '🧩 Extensões');
+  setText($('#btn-lives'), state.livesOpen ? `📺 Lives (${state.livesOpen})` : '📺 Lives');
   for (const b of document.querySelectorAll('[data-layout]')) {
     const on = b.dataset.layout === cfg().layout;
     b.classList.toggle('active', on);
@@ -883,6 +884,8 @@ function openAccountDialog(id = null) {
     r.checked = r.value === (acc?.kind === 'live' ? 'live' : 'game');
     r.disabled = !!acc;
   }
+  // 1.2.0: lives novas ficam na janela "📺 Lives" (por conta de jogo); o tipo antigo só aparece ao editar uma
+  $('#account-kind').hidden = acc?.kind !== 'live';
   $('#account-channels').value = acc?.kind === 'live' ? acc.channels.join('\n') : '';
   $('#channels-error').hidden = true;
   syncAccountKind();
@@ -1574,6 +1577,7 @@ function renderExtList(force = false) {
 $('#btn-add').addEventListener('click', () => openAccountDialog());
 $('#btn-add-group').addEventListener('click', () => openGroupDialog());
 $('#btn-extensions').addEventListener('click', () => openExtDialog());
+$('#btn-lives').addEventListener('click', () => deck.openLives().catch(() => {}));
 $('#btn-settings').addEventListener('click', () => openSettingsDialog());
 $('#btn-coffee').addEventListener('click', () => {
   $('#pix-status').textContent = '';

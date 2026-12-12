@@ -21,7 +21,8 @@ const RULES = [
   { id: 'S18', re: /ELECTRON_RUN_AS_NODE\s*=|NODE_OPTIONS\s*=/, msg: 'variável de depuração definida pelo app' },
   { id: 'S11', re: /cookies\.get|document\.cookie|localStorage|indexedDB/, msg: 'leitura de dados da conta', allow: ['renderer/'] },
   // extensions/manager.js: só a janela da página de extensão, com webPrefsForExtensionPage (S12/S27)
-  { id: 'S12', re: /new (BrowserWindow|WebContentsView|BaseWindow)\(/, msg: 'janela/view criada fora dos módulos permitidos', allow: ['main/main.js', 'main/accounts.js', 'main/extensions/manager.js'] },
+  // main/lives.js (1.2.0): só as views das lives, com webPrefsForAccount (ver o bloco no fim)
+  { id: 'S12', re: /new (BrowserWindow|WebContentsView|BaseWindow)\(/, msg: 'janela/view criada fora dos módulos permitidos', allow: ['main/main.js', 'main/accounts.js', 'main/extensions/manager.js', 'main/lives.js'] },
   // S26: a única rede própria é o download da loja, e só pela sessão em memória de download.js
   { id: 'S26', re: /\.fetch\(/, msg: 'fetch fora do módulo de download de extensões', allow: ['main/extensions/download.js'] },
   { id: 'S26', re: /clients2\.google\.com/, msg: 'destino da loja citado fora de download.js', allow: ['main/extensions/download.js', 'renderer/index.html' /* só o texto que avisa o usuário */] },
@@ -60,10 +61,10 @@ const RULES = [
   // servidores falsos dos e2e (rodada 9): variáveis lidas só nas duas linhas guardadas por DEV do main.js
   {
     id: 'S18',
-    re: /IDLEX_E2E_(UPDATE|NTFY|KICK)_SERVER/,
+    re: /IDLEX_E2E_(UPDATE|NTFY|KICK|LIVES)_SERVER/,
     code: true,
     msg: 'servidor de teste fora da guarda DEV',
-    except: { 'main/main.js': /^const (UPDATE|NTFY|KICK)_TEST_SERVER = DEV \? \(process\.env\.IDLEX_E2E_(UPDATE|NTFY|KICK)_SERVER \?\? null\) : null;$/ },
+    except: { 'main/main.js': /^const (UPDATE|NTFY|KICK|LIVES)_TEST_SERVER = DEV \? \(process\.env\.IDLEX_E2E_(UPDATE|NTFY|KICK|LIVES)_SERVER \?\? null\) : null;$/ },
   },
   // lives (S37): script na página só em main/live.js, e só a sonda fixa LIVE_PROBE no mundo isolado
   {
@@ -71,7 +72,7 @@ const RULES = [
     re: /executeJavaScript/,
     code: true,
     msg: 'script em página de conta fora da sonda das lives',
-    except: { 'main/live.js': /^ {8}sample = await wc\.executeJavaScriptInIsolatedWorld\(LIVE_WORLD_ID, \[\{ code: LIVE_PROBE \}\]\);$/ },
+    except: { 'main/live.js': /^ {4}sample = await wc\.executeJavaScriptInIsolatedWorld\(LIVE_WORLD_ID, \[\{ code: LIVE_PROBE \}\]\);$/ },
   },
   // S27: extensão sempre sem acesso a file:// e nunca na sessão padrão
   { id: 'S27', re: /allowFileAccess:\s*true|defaultSession\.extensions/, msg: 'extensão com acesso a arquivos ou na sessão padrão' },
@@ -182,6 +183,26 @@ export function checkSources(files) {
     const windows = (text.match(/new BrowserWindow\(/g) ?? []).length;
     const prefs = (text.match(/webPreferences:\s*webPrefsForExtensionPage\(/g) ?? []).length;
     if (windows !== prefs) problems.push(`S12 ${rel}: ${windows} new BrowserWindow e ${prefs} webPrefsForExtensionPage`);
+  }
+
+  // 1.2.0: em lives.js só WebContentsView (nada de janela), cada uma com webPrefsForAccount, sem preload próprio,
+  // e a sonda só pela função probeLive de live.js
+  {
+    const rel = 'main/lives.js';
+    const text = codeText(byRel.get(rel) ?? '');
+    const views = (text.match(/new WebContentsView\(/g) ?? []).length;
+    const prefs = (text.match(/new WebContentsView\(\{ webPreferences: webPrefsForAccount\(accountId\) \}\)/g) ?? []).length;
+    if (views !== prefs || /new (BrowserWindow|BaseWindow)\(|preload/.test(text)) problems.push(`S12 ${rel}: só WebContentsView com webPrefsForAccount(accountId), sem janela nem preload`);
+  }
+  // 1.2.0: a janela Lives usa a fábrica da UI com o preload mínimo dela; o login da plataforma, a da conta
+  {
+    const rel = 'main/main.js';
+    const text = codeText(byRel.get(rel) ?? '');
+    if (!/webPreferences: webPrefsForUi\(path\.join\(here, '\.\.\/preload\/lives\.cjs'\)\),/.test(text)) problems.push(`S12 ${rel}: janela Lives precisa de webPrefsForUi(preload/lives.cjs)`);
+    const prefs = text.match(/webPreferences: [^\n]*/g) ?? [];
+    for (const p of prefs) {
+      if (!/^webPreferences: (webPrefsForUi\(path\.join\(here, '\.\.\/preload\/(ui|lives)\.cjs'\)\)|webPrefsForAccount\(accountId\)),$/.test(p)) problems.push(`S12 ${rel}: webPreferences fora da fábrica: ${p}`);
+    }
   }
 
   // Modo de teste e2e e M3 (rodada 5), sempre sobre o código sem comentários:

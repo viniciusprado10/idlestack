@@ -7,7 +7,13 @@ import { LiveRotation, channelFromUrl, channelUrl, LIVE_TIMINGS } from '../share
 /** Mundo isolado só da sonda (o 0 é o da página; extensões usam outros). */
 export const LIVE_WORLD_ID = 1077;
 
-/** Fonte FIXA da sonda (nunca montada com dados): o maior <video> da página e o estado dele. */
+/**
+ * Fonte FIXA da sonda (nunca montada com dados): o maior <video> da página e o estado dele; desde a 1.2.0 também o
+ * saldo de pontos de canal (só o texto curto de UM elemento conhecido, e só se parecer um número) e se há
+ * alguém logado na plataforma (existe o menu do usuário / o botão de entrar). Nada de cookie, armazenamento,
+ * token ou outros textos da página; o main saneia tudo (cleanProbe). Seletores das páginas da Twitch e da Kick:
+ * se o site mudar, pontos/login ficam "não sei" (null) e a live continua funcionando.
+ */
 export const LIVE_PROBE = `(() => {
   let best = null;
   let area = 0;
@@ -15,9 +21,27 @@ export const LIVE_PROBE = `(() => {
     const a = v.clientWidth * v.clientHeight;
     if (a >= area) { area = a; best = v; }
   }
-  if (!best) return { video: false, playing: false, t: 0 };
-  return { video: true, playing: !best.paused && !best.ended && best.readyState >= 2, t: best.currentTime };
+  const first = (list) => { for (const s of list) { const e = document.querySelector(s); if (e) return e; } return null; };
+  const pts = first(['[data-test-selector="copo-balance-string"]', '[data-testid="channel-points-balance"]']);
+  const raw = pts ? String(pts.textContent).trim().slice(0, 16) : '';
+  const points = /^[0-9][0-9.,\\s]*(k|K|m|M|mil|mi)?$/.test(raw) ? raw : null;
+  const login = first(['[data-a-target="user-menu-toggle"]', '[data-testid="user-menu"]']) ? true
+    : first(['[data-a-target="login-button"]', '[data-testid="login-button"]']) ? false : null;
+  if (!best) return { video: false, playing: false, t: 0, points, login };
+  return { video: true, playing: !best.paused && !best.ended && best.readyState >= 2, t: best.currentTime, points, login };
 })()`;
+
+/** Roda a sonda fixa no mundo isolado; null se a página estiver carregando/caída. */
+export async function probeLive(wc) {
+  let sample = null;
+  if (wc.isDestroyed()) return null;
+  try {
+    sample = await wc.executeJavaScriptInIsolatedWorld(LIVE_WORLD_ID, [{ code: LIVE_PROBE }]);
+  } catch {
+    sample = null;
+  }
+  return sample;
+}
 
 /**
  * Liga a observação numa conta live. `rt` = runtime do AccountManager; `later(ms, fn)` = timer preso à view
@@ -53,11 +77,7 @@ export function watchLive({ acc, wc, later, changed, base, timings = LIVE_TIMING
         later(t.sampleMs, tick);
         return;
       }
-      try {
-        sample = await wc.executeJavaScriptInIsolatedWorld(LIVE_WORLD_ID, [{ code: LIVE_PROBE }]);
-      } catch {
-        sample = null; // página carregando/caída: conta como "não andou"
-      }
+      sample = await probeLive(wc); // página carregando/caída (null): conta como "não andou"
     }
     if (wc.isDestroyed()) return;
     apply(rot.observe(sample, now()));

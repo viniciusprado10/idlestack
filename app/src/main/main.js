@@ -10,10 +10,24 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ConfigStore, MAX_ACCOUNTS, MAX_GROUPS, newAccount, newGroup, writeFileAtomic } from './config.js';
 import { channelUrl } from '../shared/live.js';
+import { PLATFORM_BASE, PLATFORM_LABEL, fullLiveKey, legacyLiveItems, liveKey, liveUrl, MAX_LIVES_PER_ACCOUNT, mergeLiveItems, moveLiveItem, sanitizeLivesSettings, setPlatformEnabled } from '../shared/lives.js';
+import { LiveManager, liveAccounts } from './lives.js';
 import { AccountManager } from './accounts.js';
-import { IpcError, registerIpc, validate } from './ipc.js';
+import { IpcError, LIVES_VALIDATORS, registerIpc, validate } from './ipc.js';
 import { contextMenuTemplate, matchShortcut, moveItem, shortcutTarget, visibleRunningIds } from './behavior.js';
-import { cleanUserAgent, configureSession, denyByDefault, hardenExtensionBackground, hardenUiContents, isExtensionBackgroundContents, webPrefsForUi } from './security.js';
+import {
+  cleanUserAgent,
+  configureSession,
+  denyByDefault,
+  hardenAccountContents,
+  hardenExtensionBackground,
+  hardenUiContents,
+  isExtensionBackgroundContents,
+  pinPopupTitle,
+  popupAllowed,
+  webPrefsForAccount,
+  webPrefsForUi,
+} from './security.js';
 import { ResourceMonitor } from './resources.js';
 import { AutoOptimizer, Optimizer } from './optimizer.js';
 import { ExtensionError, ExtensionManager } from './extensions/manager.js';
@@ -103,6 +117,8 @@ let pauser = null; // "Pausar tudo" (pause.js): só na memória, não persiste
 let appUpdate = null; // rodada 8: aviso de versão nova (app-update.js)
 let appInstaller = null; // rodada 9: "Atualizar agora" (app-download.js)
 let phone = null; // rodada 9: avisos no celular via ntfy (notify-ntfy.js)
+let lives = null; // 1.2.0: lives da Twitch/Kick por conta de jogo (lives.js)
+let livesWin = null; // janela "Lives"
 let trayKey = '';
 let quitting = false; // app saindo: o X não pergunta e nenhuma conta liga mais (B5)
 let askingClose = false;
@@ -135,6 +151,15 @@ const NTFY_PARTITION = 'idlex-ntfy'; // rodada 9: em memória, só para os aviso
 const UPDATE_TEST_SERVER = DEV ? (process.env.IDLEX_E2E_UPDATE_SERVER ?? null) : null;
 const NTFY_TEST_SERVER = DEV ? (process.env.IDLEX_E2E_NTFY_SERVER ?? null) : null;
 const KICK_TEST_SERVER = DEV ? (process.env.IDLEX_E2E_KICK_SERVER ?? null) : null;
+const LIVES_TEST_SERVER = DEV ? (process.env.IDLEX_E2E_LIVES_SERVER ?? null) : null;
+// e2e da janela Lives: Twitch/Kick falsas locais (/twitch/<canal>, /kick/<canal>) e tempos curtos (DEV apenas)
+const LIVES_OPTIONS = LIVES_TEST_SERVER
+  ? {
+      bases: { twitch: `${LIVES_TEST_SERVER}/twitch`, kick: `${LIVES_TEST_SERVER}/kick` },
+      timings: { sampleMs: 400, offlineSamples: 3, recheckOverrideMs: 3_000, priorityMs: 3_000, returnAfterInputMs: 0 },
+    }
+  : {};
+const livesTestLog = []; // DEV: "Abrir no navegador" só registra (nenhum navegador abre nos e2e)
 // e2e das lives: canal falso local no lugar de https://kick.com e rotação rápida (no app distribuído: nada disto)
 const LIVE_OPTIONS = KICK_TEST_SERVER
   ? { base: KICK_TEST_SERVER, timings: { sampleMs: 400, offlineSamples: 3, recheckMs: 3_000, returnAfterInputMs: 0 } }
@@ -154,6 +179,7 @@ function state() {
     extensionUpdates: extensions?.updateStatus() ?? null,
     appUpdate: appUpdate ? { ...appUpdate.info(), install: appInstaller?.info() ?? null } : null,
     paused: isPaused(),
+    livesOpen: lives?.openCount ?? 0, // 1.2.0: botão "📺 Lives" mostra quantas estão abertas
   };
 }
 
@@ -169,9 +195,231 @@ function requireNotPaused() {
 
 function pushState() {
   if (win && !win.isDestroyed()) win.webContents.send('state', state());
+  pushLivesState();
   syncBackground();
   syncAlerts();
 }
+
+// ---- janela "Lives" (1.2.0) ----
+
+/** Estado da janela Lives: contas de jogo com as listas, contas Live (Kick) antigas, ajustes e o que está aberto. */
+function livesState() {
+  const cfg = store.data;
+  return {
+    accounts: liveAccounts(cfg).map((a) => ({ id: a.id, name: a.name, color: a.color, lives: a.lives })),
+    legacy: cfg.accounts.filter((a) => a.kind === 'live').map((a) => ({ id: a.id, name: a.name, channels: a.channels })),
+    settings: sanitizeLivesSettings(cfg.lives),
+    runtime: lives?.snapshot() ?? null,
+    paused: isPaused(),
+  };
+}
+
+function pushLivesState() {
+  if (livesWin && !livesWin.isDestroyed() && lives) livesWin.webContents.send('lives-state', livesState());
+}
+
+function openLivesWindow() {
+  if (!lives) return;
+  if (livesWin && !livesWin.isDestroyed()) {
+    if (livesWin.isMinimized() && !isQuiet()) livesWin.restore();
+    revealWindow(livesWin, { focus: true });
+    return;
+  }
+  const w = new BrowserWindow({
+    width: 1200,
+    height: 760,
+    minWidth: 900,
+    minHeight: 560,
+    show: false,
+    title: 'IdleStack — Lives',
+    icon: APP_ICON,
+    backgroundColor: '#0f1115',
+    autoHideMenuBar: true,
+    webPreferences: webPrefsForUi(path.join(here, '../preload/lives.cjs')),
+    ...quietWindowOptions(), // modo de teste e2e: nasce fora da tela
+  });
+  livesWin = w;
+  hardenUiContents(w.webContents);
+  w.once('ready-to-show', () => revealWindow(w, { focus: true }));
+  for (const ev of ['minimize', 'hide']) w.on(ev, () => lives?.setWindowShown(false));
+  for (const ev of ['restore', 'show']) w.on(ev, () => lives?.setWindowShown(!w.isMinimized()));
+  w.on('closed', () => {
+    if (livesWin === w) livesWin = null;
+    lives?.attachWindow(null); // as lives continuam fora da tela
+  });
+  w.loadFile(path.join(here, '../renderer/lives.html'));
+  lives.attachWindow(w);
+}
+
+/** Conta de jogo (as lives são dela); a conta "Live (Kick)" antiga não entra aqui. */
+function findLiveAccount(id) {
+  const acc = findAccount(id);
+  if (acc.kind === 'live') throw new IpcError('escolha uma conta de jogo');
+  return acc;
+}
+
+/** Altera acc.lives (cópia) e replaneja as lives abertas. */
+function updateLives(accountId, mutate) {
+  findLiveAccount(accountId);
+  store.update((d) => {
+    const acc = d.accounts.find((a) => a.id === accountId);
+    mutate(acc.lives);
+  });
+  lives.reconcile();
+  return true;
+}
+
+function findLiveItem(accountId, platform, channel) {
+  const acc = findLiveAccount(accountId);
+  const it = acc.lives.items.find((x) => liveKey(x.platform, x.channel) === liveKey(platform, channel));
+  if (!it) throw new IpcError('live não encontrada');
+  return it;
+}
+
+/** Login na plataforma: janela própria na partição da conta, endereço fixo montado aqui (nunca lê cookie/token). */
+function openLiveLogin(accountId, platform) {
+  const acc = findLiveAccount(accountId);
+  accounts.sessionFor(accountId); // regras de segurança da partição antes da primeira página
+  const url = lives.loginUrl(platform);
+  const w = new BrowserWindow({
+    width: 520,
+    height: 760,
+    show: false,
+    title: `${PLATFORM_LABEL[platform]} — ${acc.name}`,
+    icon: APP_ICON,
+    backgroundColor: '#0f1115',
+    autoHideMenuBar: true,
+    webPreferences: webPrefsForAccount(accountId),
+    ...quietWindowOptions(),
+  });
+  let lastInputAt = 0;
+  w.webContents.on('input-event', (_e, input) => {
+    if (USER_INPUT.has(input?.type)) lastInputAt = Date.now();
+  });
+  // mesmas regras das contas: popup (ex.: login com Google) só logo depois de um clique real nesta janela
+  hardenAccountContents(w.webContents, {
+    mayOpenPopup: () => popupAllowed({ now: Date.now(), lastInputAt, parked: false }),
+    accountName: () => acc.name,
+  });
+  pinPopupTitle(w, url, () => acc.name);
+  w.on('closed', () => lives?.reloadPlatform(accountId, platform)); // logou: as lives abertas recarregam com o login
+  w.loadURL(url).catch(() => {});
+  revealWindow(w, { focus: true });
+  if (DEV) liveLoginWindows.push(w);
+  return true;
+}
+const liveLoginWindows = []; // DEV/e2e: janelas de login abertas
+
+const livesHandlers = {
+  'lives:state': () => livesState(),
+  'lives:add': ({ accountId, platform, channel }) => {
+    const acc = findLiveAccount(accountId);
+    if (acc.lives.items.some((x) => liveKey(x.platform, x.channel) === liveKey(platform, channel))) throw new IpcError('esse canal já está na lista');
+    if (acc.lives.items.length >= MAX_LIVES_PER_ACCOUNT) throw new IpcError(`limite de ${MAX_LIVES_PER_ACCOUNT} lives por conta`);
+    updateLives(accountId, (l) => l.items.push({ platform, channel, enabled: true, muted: true }));
+    return { platform, channel };
+  },
+  'lives:remove': ({ accountId, platform, channel }) => {
+    findLiveItem(accountId, platform, channel);
+    updateLives(accountId, (l) => {
+      l.items = l.items.filter((x) => liveKey(x.platform, x.channel) !== liveKey(platform, channel));
+    });
+    lives.forget(fullLiveKey(accountId, platform, channel));
+    return true;
+  },
+  'lives:setEnabled': ({ accountId, platform, channel, enabled }) => {
+    findLiveItem(accountId, platform, channel);
+    if (enabled) lives.forgetEnded(fullLiveKey(accountId, platform, channel));
+    return updateLives(accountId, (l) => {
+      for (const x of l.items) if (liveKey(x.platform, x.channel) === liveKey(platform, channel)) x.enabled = enabled;
+    });
+  },
+  'lives:setMuted': ({ accountId, platform, channel, muted }) => {
+    findLiveItem(accountId, platform, channel);
+    return updateLives(accountId, (l) => {
+      for (const x of l.items) if (liveKey(x.platform, x.channel) === liveKey(platform, channel)) x.muted = muted;
+    });
+  },
+  'lives:move': ({ accountId, platform, channel, index }) => {
+    findLiveItem(accountId, platform, channel);
+    const next = moveLiveItem(findLiveAccount(accountId).lives.items, platform, channel, index);
+    if (!next) throw new IpcError('posição inválida');
+    return updateLives(accountId, (l) => {
+      l.items = next;
+    });
+  },
+  'lives:setAll': ({ accountId, platform, enabled }) => {
+    const acc = findLiveAccount(accountId);
+    if (enabled) for (const x of acc.lives.items) if (x.platform === platform) lives.forgetEnded(fullLiveKey(accountId, x.platform, x.channel));
+    return updateLives(accountId, (l) => {
+      l.items = setPlatformEnabled(l.items, platform, enabled);
+    });
+  },
+  'lives:reload': ({ accountId, platform, channel }) => {
+    requireNotPaused();
+    findLiveItem(accountId, platform, channel);
+    if (!lives.reload(fullLiveKey(accountId, platform, channel))) throw new IpcError('esta live não está aberta');
+    return true;
+  },
+  // endereço fixo do canal montado aqui (sempre o site real); nos e2e só registra
+  'lives:openBrowser': async ({ accountId, platform, channel }) => {
+    findLiveItem(accountId, platform, channel);
+    const url = liveUrl(platform, channel, PLATFORM_BASE);
+    if (LIVES_TEST_SERVER) livesTestLog.push(url);
+    else await shell.openExternal(url);
+    return true;
+  },
+  'lives:login': ({ accountId, platform }) => {
+    requireNotPaused();
+    return openLiveLogin(accountId, platform);
+  },
+  'lives:accountSettings': ({ accountId, ...patch }) =>
+    updateLives(accountId, (l) => {
+      Object.assign(l, patch);
+    }),
+  'lives:settings': (patch) => {
+    store.update((d) => {
+      d.lives = { ...d.lives, ...patch };
+    });
+    lives.reconcile();
+    return true;
+  },
+  'lives:copyTo': ({ accountId, targets }) => {
+    const src = findLiveAccount(accountId);
+    let added = 0;
+    for (const t of targets) if (t !== accountId) findLiveAccount(t);
+    store.update((d) => {
+      for (const acc of d.accounts) {
+        if (acc.id === accountId || !targets.includes(acc.id) || acc.kind === 'live') continue;
+        const merged = mergeLiveItems(acc.lives.items, src.lives.items);
+        acc.lives.items = merged.items;
+        added += merged.added;
+      }
+    });
+    lives.reconcile();
+    return { added };
+  },
+  // migração: a conta antiga continua funcionando (login da Kick na partição dela); aqui só entram os nomes
+  'lives:importLegacy': ({ accountId, fromId }) => {
+    const from = findAccount(fromId);
+    if (from.kind !== 'live') throw new IpcError('não é uma conta Live (Kick)');
+    let added = 0;
+    updateLives(accountId, (l) => {
+      const merged = mergeLiveItems(l.items, legacyLiveItems(from));
+      l.items = merged.items;
+      added = merged.added;
+    });
+    return { added };
+  },
+  'lives:select': ({ accountId, platform, channel }) => {
+    lives.select(accountId ? fullLiveKey(accountId, platform, channel) : null);
+    return true;
+  },
+  'lives:bounds': (rect) => {
+    lives.setRect(rect);
+    return true;
+  },
+};
 
 /** Rodada 6: acompanha as mudanças de status e agenda o próximo aviso (nada durante a pausa). */
 function syncAlerts() {
@@ -242,7 +490,7 @@ function trayModel() {
 /** Bandeja e bloqueio de suspensão acompanham o estado (só reconstrói o menu quando algo mudou). */
 function syncBackground() {
   if (!store || !accounts) return;
-  power.sync(wantPowerBlock({ quitting, paused: isPaused(), configured: runningCount(store.data), live: accounts.runtimes.size }));
+  power.sync(wantPowerBlock({ quitting, paused: isPaused(), configured: runningCount(store.data), live: accounts.runtimes.size + (lives?.openCount ?? 0) }));
   if (!tray || tray.isDestroyed()) return;
   const model = trayModel();
   const key = JSON.stringify(model);
@@ -546,6 +794,7 @@ const handlers = {
   'accounts:remove': async ({ id }) => {
     findAccount(id);
     extensions?.closeAccount(id); // janelas de extensão desta conta
+    await lives?.exclude(id); // as lives desta conta (mesma partição) saem antes da limpeza
     await accounts.stop(id); // espera a página sair, senão ela regravaria dados ao descarregar
     await accounts.clearData(id); // apaga cookies e dados da conta removida
     store.update((d) => {
@@ -554,6 +803,8 @@ const handlers = {
       d.pendingDeletes.push(id); // a pasta da partição é apagada no próximo início
     });
     accounts.forget(id);
+    lives?.include(id);
+    lives?.forget(id);
     auto?.forget(id);
     optimizer?.forget(id);
     refresh();
@@ -677,6 +928,10 @@ const handlers = {
   },
   'app:copyPixCode': () => {
     clipboard.writeText(PIX_COPIA_E_COLA);
+    return true;
+  },
+  'app:openLives': () => {
+    openLivesWindow();
     return true;
   },
   // rodada 9: só a versão que o próprio main achou (nunca da UI); baixa, confere os dois SHA-256 e pergunta
@@ -1009,6 +1264,7 @@ function createWindow() {
   win.on('maximize', saveWindow);
   win.on('unmaximize', saveWindow);
   win.on('closed', () => {
+    if (livesWin && !livesWin.isDestroyed()) livesWin.close();
     monitor?.stop();
     clearStartTimers(); // B5: nenhum início atrasado depois de a janela fechar
     clearTimeout(saveTimer); // nada de gravar posição de uma janela que já fechou
@@ -1076,6 +1332,13 @@ app.whenReady().then(() => {
     live: LIVE_OPTIONS,
   });
   if (START_HIDDEN) accounts.park(); // as contas já nascem estacionadas
+  lives = new LiveManager({
+    getConfig: () => store.data,
+    sessionFor: (id) => accounts.sessionFor(id),
+    createHostWindow: createParkWindow, // fora da tela, não focável, fora da barra de tarefas
+    onChange: pushState, // janela Lives, contador do botão 📺 na UI principal e bloqueio de suspensão
+    ...LIVES_OPTIONS,
+  });
   createTray();
   applyLoginItem();
   for (const ev of ['display-added', 'display-removed', 'display-metrics-changed']) screen.on(ev, onDisplaysChanged); // M1
@@ -1093,6 +1356,14 @@ app.whenReady().then(() => {
       trayMenu: tray && !tray.isDestroyed() ? trayInfo() : null,
       windowPlan,
     });
+    // 1.2.0: estado das lives para os e2e (o que está aberto, janela de fora da tela e "Abrir no navegador")
+    globalThis.__idlexLives = {
+      snapshot: () => lives.snapshot(),
+      opened: () => [...lives.runs.values()].map((rt) => ({ key: rt.key, url: rt.view.webContents.getURL(), where: rt.where, state: rt.watch.state })),
+      browser: () => [...livesTestLog],
+      logins: () => liveLoginWindows.filter((w) => !w.isDestroyed()).map((w) => w.webContents.getURL()),
+      tick: () => lives.tick(),
+    };
     // rodada 6: avisos registrados, o rastreador (o e2e encurta os intervalos) e o clique de uma notificação
     globalThis.__multideckAlerts = {
       log: () => alertLog.map((n) => ({ ...n })),
@@ -1173,9 +1444,13 @@ app.whenReady().then(() => {
   pauser = new PauseController({
     stopViews: () => {
       extensions?.closeAll(); // janelas de páginas de extensão também saem
-      return accounts.pause(); // mesmo caminho do desligar: espera o pagehide de cada jogo
+      // mesmo caminho do desligar: espera o pagehide de cada jogo; as lives também fecham
+      return Promise.all([accounts.pause(), lives?.pause()]);
     },
-    allowStarts: () => accounts.resume(),
+    allowStarts: () => {
+      accounts.resume();
+      lives?.resume();
+    },
     stopSampling: () => monitor?.stop(),
     startSampling: () => monitor?.start(),
     clearStarts: clearStartTimers,
@@ -1184,6 +1459,9 @@ app.whenReady().then(() => {
     onChange: pushState,
   });
   registerIpc(ipcMain, () => win?.webContents, handlers);
+  // S16: a janela Lives tem allowlist própria e só a página dela pode chamar estes canais
+  registerIpc(ipcMain, () => (livesWin && !livesWin.isDestroyed() ? livesWin.webContents : null), livesHandlers, LIVES_VALIDATORS);
+  lives.start();
 
   // Liga as contas aos poucos para não sobrecarregar a máquina nem o servidor do jogo, e só depois de a UI
   // carregar: assim a UI já mandou o layout e cada jogo nasce no seu retângulo (e a UI é sempre a 1ª página).
@@ -1219,10 +1497,20 @@ function startResources() {
   });
   monitor = new ResourceMonitor({
     getMetrics: () => app.getAppMetrics(),
-    getContents: () => accounts.contentsEntries(),
+    getContents: () => [...accounts.contentsEntries(), ...(lives?.contentsEntries() ?? [])],
     getLimits: () => Object.fromEntries(store.data.accounts.map((a) => [a.id, a.memLimitMB])),
     cores: os.availableParallelism(),
-    onSample: (snap) => {
+    onSample: (full) => {
+      // as lives (chave "live|…") vão para a janela Lives; a UI principal e a otimização automática só veem contas
+      const liveMetrics = {};
+      const accountsOnly = {};
+      for (const [k, m] of Object.entries(full.accounts)) {
+        if (k.startsWith('live|')) liveMetrics[k.slice(5)] = m;
+        else accountsOnly[k] = m;
+      }
+      const snap = { ...full, accounts: accountsOnly };
+      lives?.onMetrics(liveMetrics);
+      pushLivesState();
       if (win && !win.isDestroyed()) win.webContents.send('metrics', snap);
       auto.onSample(snap);
     },
@@ -1238,6 +1526,7 @@ app.on('before-quit', (event) => {
   store?.flush();
   extensions?.closeAll();
   extensions?.stopWatching();
+  const livesGone = lives?.close();
   accounts?.close();
   accounts?.unpark();
   power.sync(false);
@@ -1247,7 +1536,7 @@ app.on('before-quit', (event) => {
   event.preventDefault();
   if (quitStopping) return;
   quitStopping = true;
-  Promise.race([Promise.all([accounts.stopAll(), pauser?.stopping]), new Promise((r) => setTimeout(r, QUIT_STOP_MS))])
+  Promise.race([Promise.all([accounts.stopAll(), pauser?.stopping, livesGone]), new Promise((r) => setTimeout(r, QUIT_STOP_MS))])
     .catch(() => {})
     .finally(() => {
       quitReady = true;

@@ -1,5 +1,24 @@
 # Progresso — quadro do agente mestre
 
+## Versão 1.2.0 — 2026-12-11 (lives da Twitch e janela de Lives)
+
+**Feito** (pesquisa e decisões em `docs/plano-lives.md`)
+1. Termos da Twitch lidos (ToS: sem acesso por meios automatizados; Diretrizes: sem viewbotting nem trapaça de
+   Drops/pontos de canal) → mesma decisão da Kick: só assistir com a página aberta, nada clicado sozinho.
+2. Janela própria **📺 Lives** (`src/renderer/lives.*`, preload mínimo `src/preload/lives.cjs`, allowlist
+   `LIVES_VALIDATORS`): conta de jogo, abas Twitch | Kick com contadores, Ligar/Desligar tudo por aba, lista com
+   estado/RAM/liga-desliga/remover/arrastar, Ordem e reserva, "Lives abertas/total", barra (recarregar, som,
+   endereço, estado explicado, pontos, login, abrir no navegador), rodapé (adicionar, copiar lista, consumo).
+3. `src/shared/lives.js` (validação por plataforma, plano de abertas com limite global/por conta, reserva,
+   encerradas) e `src/main/lives.js` (`LiveManager`: views na partição da conta, janela fora da tela, sonda,
+   raid, RAM, pausa). Sonda ampliada: saldo de pontos e "logado" (S37).
+4. Migração: contas "Live (Kick)" antigas seguem funcionando; botão para trazer os canais para uma conta de jogo.
+5. Segurança: S16/S37 atualizados; `check-security` com regras novas para `main/lives.js` e `webPreferences` do main.
+6. Testes: `test/lives.test.js` (34) e `e2e/lives-janela.spec.js` (Twitch/Kick falsas locais).
+
+**Pendente**: teste manual em twitch.tv/kick.com reais (seletores de pontos/login da Kick), backup das listas de
+lives, qualidade mínima de vídeo, release 1.2.0.
+
 ## Rodada 11 — 2026-12-10 (lives da Kick)
 
 **Feito** (plano e pesquisa em `docs/plano-lives.md`)

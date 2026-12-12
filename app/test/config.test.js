@@ -188,6 +188,8 @@ describe('rodada 3: compatibilidade com config.json da rodada 1', () => {
     ],
   };
 
+  // 1.2.0: toda conta de jogo ganha a lista de lives vazia
+  const NO_LIVES = { ordered: true, max: null, items: [] };
   it('carrega mantendo contas e layout e ganha os padrões novos; regravar não perde nada', () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'meu-deck-r1-'));
     fs.writeFileSync(path.join(dir, 'config.json'), JSON.stringify(rodada1, null, 2));
@@ -207,8 +209,8 @@ describe('rodada 3: compatibilidade com config.json da rodada 1', () => {
       pendingDeletes: [],
     });
     expect(cfg.accounts).toEqual([
-      { ...rodada1.accounts[0], url: 'https://pokeidle.io/app', groupId: null, fit: true, memLimitMB: null },
-      { ...rodada1.accounts[1], groupId: null, fit: true, memLimitMB: null },
+      { ...rodada1.accounts[0], url: 'https://pokeidle.io/app', groupId: null, fit: true, memLimitMB: null, lives: NO_LIVES },
+      { ...rodada1.accounts[1], groupId: null, fit: true, memLimitMB: null, lives: NO_LIVES },
     ]);
     // ida e volta pelo disco: estável
     s.update(() => {});

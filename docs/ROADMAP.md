@@ -92,12 +92,23 @@ Base: inventário de 53 funcionalidades comuns em decks multi-conta — 13 essen
 ## Fora do escopo (decidido)
 
 Licença/VIP, anúncios, banners de jogos, megafone, votação TopIdle, mascote, minijogos, pesquisas, telemetria,
-modo "Leve" (shared texture), lives Twitch, clique automático do bônus da Kick (termos proíbem), temas múltiplos.
+modo "Leve" (shared texture), clique automático do bônus da Twitch/Kick (termos proíbem), temas múltiplos.
 
 ## Rodada 11 — Lives da Kick
 
 - [x] Conta do tipo "Live (Kick)": canais em ordem, URL montada no main, sem som por padrão, troca quando offline,
   estado na célula, "Pausar tudo" (S37)
 - [ ] Qualidade mínima de vídeo (160p) sem automação de clique — avaliar
-- [ ] Pontos lidos da página / painel de tempo assistido — avaliar (sem bônus automático)
+- [x] Pontos lidos da página (1.2.0, só leitura; sem bônus automático)
 - [ ] Release com as lives
+
+## Versão 1.2.0 — Lives da Twitch e janela de Lives
+
+- [x] Termos da Twitch pesquisados (sem automação/viewbotting; registro em `docs/plano-lives.md`)
+- [x] Janela "📺 Lives": conta de jogo, abas Twitch | Kick, Ligar/Desligar tudo por aba, lista com estado/RAM,
+  arrastar, Ordem e reserva, limite de abertas (global + por conta), barra da live, login na plataforma, copiar lista
+- [x] Lives na partição da conta de jogo; segundo plano (fora da tela), Pausar tudo, limite de RAM
+- [x] Migração: tipo "Live (Kick)" continua; trazer canais para uma conta de jogo
+- [ ] Teste manual em twitch.tv/kick.com reais (seletores de pontos e login da Kick)
+- [ ] Listas de lives no backup de configurações
+- [ ] Release 1.2.0

@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'"
+    />
+    <title>IdleStack — Lives</title>
+    <link rel="stylesheet" href="styles.css" />
+    <link rel="stylesheet" href="lives.css" />
+  </head>
+  <body class="lives-page">
+    <div class="lv">
+      <aside class="lv-side" aria-label="Lives da conta">
+        <label class="lv-account">
+          <span>Conta de jogo</span>
+          <select id="lv-account" class="select" title="As lives abrem no login desta conta (mesma partição): os bônus de live do jogo e o login da Twitch/Kick ficam nela"></select>
+        </label>
+        <div class="segmented lv-tabs" role="tablist" aria-label="Plataforma">
+          <button type="button" role="tab" data-platform="twitch">Twitch <span class="lv-tab-count" data-count="twitch">0</span></button>
+          <button type="button" role="tab" data-platform="kick">Kick <span class="lv-tab-count" data-count="kick">0</span></button>
+        </div>
+        <div class="lv-bulk">
+          <button type="button" id="lv-all-on" title="Liga todas as lives desta aba (respeita o limite de abertas)">Ligar tudo</button>
+          <button type="button" id="lv-all-off" title="Desliga todas as lives desta aba">Desligar tudo</button>
+          <span class="spacer"></span>
+          <span class="lv-count" id="lv-count" title="Lives abertas agora nesta conta / total da lista"></span>
+        </div>
+        <label class="lv-check" title="Ligada: só as primeiras ao vivo ficam abertas (até o limite) e as de baixo esperam; desligada: todas abrem, até o limite">
+          <input type="checkbox" id="lv-ordered" /> Ordem e reserva
+        </label>
+        <p class="lv-hint" id="lv-ordered-hint"></p>
+        <ul class="lv-list" id="lv-list" aria-label="Lives"></ul>
+        <p class="lv-empty" id="lv-empty"></p>
+        <div class="lv-legacy" id="lv-legacy" hidden>
+          <p class="lv-hint">Você tem contas do tipo antigo <strong>Live (Kick)</strong>. Elas continuam funcionando; para trazer os canais para esta conta:</p>
+          <div class="lv-legacy-list" id="lv-legacy-list"></div>
+        </div>
+        <details class="lv-settings">
+          <summary>Ajustes das lives</summary>
+          <label>Limite desta conta
+            <select id="lv-acc-max" class="select"></select>
+          </label>
+          <label>Limite total de lives abertas (todas as contas)
+            <input type="number" id="lv-max-open" min="1" max="20" step="1" />
+          </label>
+          <label>Reconferir lives encerradas a cada (min)
+            <input type="number" id="lv-recheck" min="1" max="60" step="1" />
+          </label>
+          <p class="lv-hint">Cada live usa de 300 MB a 1 GB de RAM. Sem som por padrão. Nada é clicado sozinho (bônus de pontos é com você).</p>
+        </details>
+      </aside>
+
+      <section class="lv-main">
+        <div class="lv-bar">
+          <button type="button" class="icon" id="lv-reload" title="Recarregar esta live" aria-label="Recarregar">⟳</button>
+          <button type="button" class="icon" id="lv-mute" title="Som desta live" aria-label="Som"></button>
+          <span class="lv-url" id="lv-url" title="Endereço do canal (montado pelo IdleStack)"></span>
+          <span class="lv-state" id="lv-state" role="status"></span>
+          <span class="spacer"></span>
+          <span class="lv-points" id="lv-points" title="Pontos de canal lidos da página (só leitura)"></span>
+          <button type="button" id="lv-login" title="Entrar na plataforma nesta conta (janela da própria Twitch/Kick)"></button>
+          <button type="button" id="lv-browser" title="Abre o canal no seu navegador">Abrir no navegador</button>
+        </div>
+        <div class="lv-stage" id="lv-stage">
+          <div class="lv-placeholder" id="lv-placeholder"></div>
+        </div>
+        <footer class="lv-foot">
+          <form id="lv-add" class="lv-add" autocomplete="off">
+            <input id="lv-add-input" aria-label="Canal" placeholder="nome, twitch.tv/nome ou kick.com/nome" maxlength="120" spellcheck="false" />
+            <button type="submit" class="primary">+ Abrir outra live</button>
+          </form>
+          <span class="lv-add-error" id="lv-add-error" role="alert"></span>
+          <span class="spacer"></span>
+          <button type="button" id="lv-copy" title="Copia as lives desta conta (Twitch e Kick) para outras contas de jogo">Copiar lista para outras contas</button>
+          <span class="usage" id="lv-usage" title="RAM e CPU de todas as lives abertas"></span>
+        </footer>
+      </section>
+    </div>
+
+    <dialog id="dlg-copy" aria-labelledby="copy-title">
+      <form method="dialog" id="form-copy">
+        <h2 id="copy-title">Copiar lista de lives</h2>
+        <p class="hint">As lives desta conta entram no fim da lista das contas marcadas (canais repetidos ficam de fora). O login da Twitch/Kick não é copiado: cada conta entra no seu.</p>
+        <div class="lv-copy-list" id="copy-list"></div>
+        <p class="error" id="copy-error" hidden></p>
+        <div class="actions">
+          <button type="button" class="js-cancel">Cancelar</button>
+          <button type="submit" class="primary">Copiar</button>
+        </div>
+      </form>
+    </dialog>
+    <script type="module" src="lives.js"></script>
+  </body>
+</html>

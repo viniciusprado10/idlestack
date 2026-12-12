@@ -35,8 +35,11 @@ describe('canais', () => {
     expect(cleanSample({ video: 'sim', playing: 1, t: 'x' })).toEqual({ video: false, playing: false, t: 0 });
     expect(cleanSample(null)).toEqual({ video: false, playing: false, t: 0 });
   });
-  it('a sonda é fixa e não lê texto, cookies nem armazenamento', () => {
-    expect(LIVE_PROBE).not.toMatch(/cookie|localStorage|sessionStorage|indexedDB|innerText|textContent|innerHTML|fetch|token/i);
+  it('a sonda é fixa e não lê cookies, armazenamento nem a página inteira', () => {
+    expect(LIVE_PROBE).not.toMatch(/cookie|localStorage|sessionStorage|indexedDB|innerText|innerHTML|outerHTML|fetch|token|XMLHttpRequest|postMessage|location|body/i);
+    // 1.2.0: um único texto lido — o do saldo de pontos, cortado em 16 caracteres e só se parecer número
+    expect(LIVE_PROBE.match(/textContent/g)).toHaveLength(1);
+    expect(LIVE_PROBE).toMatch(/String\(pts\.textContent\)\.trim\(\)\.slice\(0, 16\)/);
   });
   it('rótulo da célula', () => {
     expect(liveCellLabel({ channel: 'abc', state: 'ao-vivo' })).toBe('📺 abc · ao vivo');

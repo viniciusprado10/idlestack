@@ -1,7 +1,7 @@
 {
   "name": "idlestack",
   "productName": "IdleStack",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Navegador multi-conta para jogos idle, com contas isoladas e sem telemetria",
   "author": "IdleStack contributors",
   "license": "MIT",

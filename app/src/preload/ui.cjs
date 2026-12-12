@@ -50,6 +50,7 @@ contextBridge.exposeInMainWorld('deck', {
   // rodada 9: baixa a versão que o main achou, confere e pergunta na caixa nativa (progresso vem no estado)
   installUpdate: () => call('app:installUpdate'),
   copyPixCode: () => call('app:copyPixCode'), // Pix copia e cola (texto fixo no main)
+  openLives: () => call('app:openLives'), // 1.2.0: janela "Lives" (Twitch/Kick por conta de jogo)
   // rodada 9: avisos no celular (ntfy)
   newNtfyTopic: () => call('ntfy:newTopic'), // → 'idlex-…'
   copyNtfyTopic: (topic) => call('ntfy:copyTopic', { topic }),

@@ -31,6 +31,7 @@
       <button type="button" id="btn-optimize-all" title="Otimizar a memória de todas as contas ligadas, uma de cada vez (não recarrega os jogos)">🧹 Otimizar todas</button>
       <span class="opt-all-status" id="optimize-all-status" role="status" aria-live="polite"></span>
       <button type="button" id="btn-extensions" title="Extensões do Chrome por conta">🧩 Extensões</button>
+      <button type="button" id="btn-lives" title="Lives da Twitch e da Kick por conta de jogo (janela própria)">📺 Lives</button>
       <button type="button" id="btn-settings" title="Configurações: fechar no X, iniciar com o Windows, alertas, backup" aria-label="Configurações">⚙</button>
       <button type="button" class="primary" id="btn-add" title="Nova conta (Ctrl+N)">+ Conta</button>
     </header>
@@ -63,7 +64,7 @@
         <fieldset class="kind" id="account-kind">
           <legend>Tipo</legend>
           <label><input type="radio" name="kind" value="game" checked /> Jogo</label>
-          <label><input type="radio" name="kind" value="live" /> Live (Kick)</label>
+          <label id="account-kind-live"><input type="radio" name="kind" value="live" /> Live (Kick, tipo antigo)</label>
         </fieldset>
         <label id="account-url-label">Endereço do jogo <input name="url" type="url" required placeholder="https://" autocomplete="off" list="url-options" /></label>
         <datalist id="url-options"></datalist>
