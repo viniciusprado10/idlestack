@@ -16,8 +16,9 @@ Código aberto, sem telemetria: além do tráfego dos próprios jogos, só consu
 - **Multi-conta de verdade**: cada conta numa partição isolada do Chromium (cookies, localStorage, cache e login
   separados). Grupos de contas, modos Grade e Foco, zoom por conta, som só da conta em foco (ou todas/nenhuma).
 - **RAM e CPU por conta** e do app inteiro, atualizados em tempo real.
-- **Otimização de memória**: leve (libera cache sem recarregar o jogo) e completa; **automática** quando a conta
-  passa do limite de RAM que você definir (por conta ou padrão).
+- **Otimização de memória**: o botão 🧹 reabre a conta num processo novo, na mesma página e com o mesmo login, e
+  libera de verdade a memória acumulada (ex.: de 1 GB para 200 MB). No **automático**, quando a conta passa do limite
+  de RAM que você definir, ele tenta primeiro uma limpeza leve, sem recarregar o jogo.
 - **Roda minimizado ou na bandeja** sem o jogo desacelerar. Fechar no X pode perguntar, ir para a bandeja ou sair.
   Opção de **iniciar com o Windows** (escondido na bandeja, religando as contas que estavam ligadas).
 - **Pausar tudo** (botão, menu da bandeja ou **Ctrl+Shift+P**): fecha os jogos sem desligar as contas, para liberar o

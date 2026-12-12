@@ -202,6 +202,10 @@ describe('"Otimizar todas"', () => {
     expect(optimizeAllTargets(config)).toEqual(['a', 'c']);
     expect(optimizeAllTargets({})).toEqual([]);
   });
+  it('alvos: a conta em foco é reiniciada por último', () => {
+    expect(optimizeAllTargets({ ...config, focusedId: 'a' })).toEqual(['c', 'a']);
+    expect(optimizeAllTargets({ ...config, focusedId: 'b' })).toEqual(['a', 'c']);
+  });
   it('progresso', () => {
     expect(optimizeAllProgress(0, 3)).toBe('Otimizando 1/3…');
     expect(optimizeAllProgress(2, 3)).toBe('Otimizando 3/3…');

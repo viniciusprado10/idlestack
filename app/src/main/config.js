@@ -40,6 +40,7 @@ export function defaults() {
     audioMode: 'focused', // som só da conta em foco
     startWithWindows: false, // S24: desligado por padrão
     closeBehavior: 'ask', // fechar no X: 'ask' | 'tray' | 'quit'
+    optimizeNoAsk: false, // 1.2.1: Otimizar reinicia a conta; true = não pedir confirmação
     defaultMemLimitMB: null, // limite de RAM herdado pelas contas novas (null = sem limite)
     alerts: { enabled: true, sound: false }, // rodada 6: avisos do Windows quando uma conta cai e quando volta
     phone: defaultPhone(), // rodada 9: avisos no celular via ntfy (desligado; notify-ntfy.js)
@@ -241,6 +242,7 @@ export function sanitizeConfig(raw) {
     viewGroupId: groupIds.has(raw.viewGroupId) ? raw.viewGroupId : null,
     audioMode: AUDIO_MODES.includes(raw.audioMode) ? raw.audioMode : base.audioMode,
     startWithWindows: raw.startWithWindows === true,
+    optimizeNoAsk: raw.optimizeNoAsk === true,
     closeBehavior: CLOSE_BEHAVIORS.includes(raw.closeBehavior) ? raw.closeBehavior : base.closeBehavior,
     defaultMemLimitMB: sanitizeMemLimit(raw.defaultMemLimitMB),
     alerts: {

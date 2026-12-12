@@ -76,6 +76,15 @@ const lastMetrics = (win) => win.evaluate(() => window.__m.at(-1) ?? null);
 
 const okCount = (win) =>
   win.evaluate(() => window.deck.getState().then((s) => Object.values(s.status).filter((x) => x.status === 'ok').length));
+/** Responde os diálogos nativos do main sem abrir janela (1.2.1: confirmação do Otimizar). */
+async function stubDialog(app, answer) {
+  await app.evaluate(({ dialog }, a) => {
+    globalThis.__dialogCalls = 0;
+    dialog.showMessageBox = async () => { globalThis.__dialogCalls++; return a; };
+  }, answer);
+}
+const dialogCalls = (app) => app.evaluate(() => globalThis.__dialogCalls);
+
 async function waitOk(win, n, timeout = 30_000) {
   await expect.poll(() => okCount(win), { timeout }).toBe(n);
 }
@@ -287,9 +296,49 @@ test('níveis: perto do limite = warn, acima = over (classe, ícone e texto "aci
   await app.close();
 });
 
-// ------------------------------------------------------------------------------------------- 3. otimização leve manual
+// ------------------------------------------------------------------------------------------- 3. botão 🧹 = reinício (1.2.1)
 
-test('otimização leve manual (botão 🧹 e API): RAM cai, página não recarrega, depurador desanexado', async () => {
+test('botão 🧹: confirma, reinicia a conta num processo novo e libera a memória; "não perguntar de novo" vale', async () => {
+  test.setTimeout(120_000);
+  const { app, win } = await launch();
+  const acc = await addAccount(win, 'BT');
+  await waitOk(win, 1);
+  await win.waitForTimeout(500);
+  const token = await inGame(app, acc.id, 'window.token');
+  await inGame(app, acc.id, 'window.fazLixo(30)');
+  await waitRamAbove(win, acc.id, 300);
+  const btn = win.locator(`.cell[data-id="${acc.id}"] .optimize`);
+
+  // cancelar: nada acontece
+  await stubDialog(app, { response: 1, checkboxChecked: false });
+  await btn.click();
+  await expect.poll(() => dialogCalls(app)).toBe(1);
+  await win.waitForTimeout(800);
+  expect((await statusOf(win, acc.id)).lastOptimization ?? null).toBeNull();
+  expect(await inGame(app, acc.id, 'window.token')).toBe(token);
+
+  // confirmar com "não perguntar de novo": reinicia (página nova) e a RAM cai
+  await stubDialog(app, { response: 0, checkboxChecked: true });
+  await btn.click();
+  await expect(win.locator(`.cell[data-id="${acc.id}"] .opt-result`)).toHaveText(/liberou \d+(,\d)? (MB|GB)/, { timeout: 30_000 });
+  const st = await statusOf(win, acc.id);
+  expect(st.lastOptimization).toMatchObject({ mode: 'full', reason: 'manual' });
+  expect(st.lastOptimization.beforeMB - st.lastOptimization.afterMB).toBeGreaterThan(200);
+  await waitOk(win, 1);
+  await expect.poll(() => inGame(app, acc.id, 'window.token').catch(() => token), { timeout: 15_000 }).not.toBe(token);
+  expect(await app.evaluate(() => globalThis.__dialogCalls)).toBe(1);
+  // a escolha foi salva: a próxima vez não pergunta
+  await stubDialog(app, { response: 1, checkboxChecked: false });
+  await win.waitForTimeout(31_000); // intervalo mínimo entre reinícios manuais (B3)
+  await btn.click();
+  await expect.poll(async () => (await statusOf(win, acc.id)).lastOptimization.at, { timeout: 30_000 }).toBeGreaterThan(st.lastOptimization.at);
+  expect(await dialogCalls(app)).toBe(0);
+  await app.close();
+});
+
+// ------------------------------------------------------------------------------------------- 4. otimização leve manual
+
+test('otimização leve manual (API):  RAM cai, página não recarrega, depurador desanexado', async () => {
   test.setTimeout(120_000);
   const { app, win } = await launch();
   const acc = await addAccount(win, 'LV');
@@ -300,20 +349,16 @@ test('otimização leve manual (botão 🧹 e API): RAM cai, página não recarr
   await watchLoads(app, acc.id);
   const urlBefore = (await viewOf(app, acc.id)).url;
 
-  // --- pelo botão 🧹 da célula
+  // --- pela API (o botão 🧹 faz a completa desde a 1.2.1; a leve segue na API e no modo automático)
   await inGame(app, acc.id, 'window.fazLixo(30)');
   await waitRamAbove(win, acc.id, 300);
   const cont1 = await inGame(app, acc.id, 'window.cont');
-  await win.click(`.cell[data-id="${acc.id}"] .optimize`);
-  const out = win.locator(`.cell[data-id="${acc.id}"] .opt-result`);
-  await expect(out).toHaveText(/liberou \d+(,\d)? (MB|GB)/, { timeout: 15_000 });
+  await win.evaluate((id) => window.deck.optimizeAccount(id, 'light'), acc.id);
   const lightAt = Date.now(); // B3 (auditoria rodada 3): 10 s entre otimizações leves manuais da mesma conta
-  const freedText = await out.textContent();
   const st1 = await statusOf(win, acc.id);
   expect(st1.lastOptimization).toMatchObject({ mode: 'light', reason: 'manual' });
   expect(st1.lastOptimization.beforeMB).toBeGreaterThan(300);
   expect(st1.lastOptimization.beforeMB - st1.lastOptimization.afterMB).toBeGreaterThan(200);
-  expect(freedText).toContain(String(st1.lastOptimization.beforeMB - st1.lastOptimization.afterMB));
   // dica do botão com o último resultado
   await expect(win.locator(`.cell[data-id="${acc.id}"] .optimize`)).toHaveAttribute('title', /Última \(manual\): liberou/);
 
@@ -331,7 +376,7 @@ test('otimização leve manual (botão 🧹 e API): RAM cai, página não recarr
     .poll(async () => (await lastMetrics(win)).accounts[acc.id].ramMB, { timeout: 10_000 })
     .toBeLessThan(st1.lastOptimization.beforeMB - 200);
 
-  // --- pela API window.deck.optimizeAccount(id, 'light')
+  // --- de novo pela API window.deck.optimizeAccount(id, 'light')
   await inGame(app, acc.id, 'window.fazLixo(30)');
   await waitRamAbove(win, acc.id, 300);
   const cont2 = await inGame(app, acc.id, 'window.cont');
@@ -625,6 +670,7 @@ test('"Otimizar todas": progresso, resultado por conta e resumo', async () => {
   await inGame(app, b.id, 'window.fazLixo(25)');
   await waitRamAbove(win, a.id, 250);
   await waitRamAbove(win, b.id, 250);
+  await stubDialog(app, { response: 0, checkboxChecked: false });
   const btn = win.locator('#btn-optimize-all');
   await expect(btn).toBeEnabled();
   await btn.click();
@@ -636,7 +682,7 @@ test('"Otimizar todas": progresso, resultado por conta e resumo', async () => {
   await expect(btn).toHaveAttribute('aria-busy', 'false');
   for (const id of [a.id, b.id]) {
     const st = await statusOf(win, id);
-    expect(st.lastOptimization).toMatchObject({ mode: 'light', reason: 'manual' });
+    expect(st.lastOptimization).toMatchObject({ mode: 'full', reason: 'manual' });
     expect(st.lastOptimization.beforeMB - st.lastOptimization.afterMB).toBeGreaterThan(150);
   }
   // o resumo soma o que cada uma liberou

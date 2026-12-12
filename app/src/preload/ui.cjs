@@ -28,6 +28,7 @@ contextBridge.exposeInMainWorld('deck', {
   focusAccount: (id) => call('accounts:focus', { id }),
   // mode: 'light' (sem recarregar) | 'full' (recria a página); → { mode, beforeMB, afterMB }
   optimizeAccount: (id, mode) => call('accounts:optimize', { id, mode }),
+  confirmOptimize: (count) => call('accounts:confirmOptimize', { count }),
   setLayout: (layout) => call('layout:mode', { layout }),
   setBounds: (bounds) => call('layout:bounds', bounds),
   setViewGroup: (groupId) => call('layout:viewGroup', { groupId: groupId ?? null }), // null = todas

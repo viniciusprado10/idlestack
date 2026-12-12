@@ -824,6 +824,28 @@ const handlers = {
     return optimizer.run(id, mode, 'manual');
   },
 
+  // 1.2.1: o botão Otimizar reinicia a conta (processo novo); confirma uma vez, com "não perguntar de novo"
+  'accounts:confirmOptimize': async ({ count }) => {
+    requireNotPaused();
+    if (store.data.optimizeNoAsk) return true;
+    if (!win || win.isDestroyed()) return false;
+    const many = count > 1;
+    const { response, checkboxChecked } = await dialog.showMessageBox(win, {
+      type: 'question',
+      buttons: ['Otimizar', 'Cancelar'],
+      defaultId: 0,
+      cancelId: 1,
+      title: 'Otimizar memória',
+      message: many ? `Otimizar ${count} contas?` : 'Otimizar esta conta?',
+      detail: (many ? 'Cada jogo, um por vez,' : 'O jogo') + ' fecha e reabre num processo novo, na mesma página e com o mesmo login. ' +
+        'É o que libera de verdade a memória acumulada. Leva alguns segundos.',
+      checkboxLabel: 'Não perguntar de novo',
+    });
+    if (response !== 0) return false;
+    if (checkboxChecked) store.update((d) => { d.optimizeNoAsk = true; });
+    return true;
+  },
+
   'accounts:focus': ({ id }) => {
     findAccount(id);
     accounts.clearPendingFocus();

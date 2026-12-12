@@ -149,6 +149,11 @@ export const VALIDATORS = {
     if (!OPTIMIZE_MODES.includes(p.mode)) fail('modo de otimização inválido');
     return { id: id(p), mode: p.mode };
   },
+  'accounts:confirmOptimize': (p) => {
+    obj(p);
+    if (!Number.isInteger(p.count) || p.count < 1 || p.count > MAX_ACCOUNTS) fail('quantidade inválida');
+    return { count: p.count };
+  },
   'accounts:move': (p) => {
     obj(p);
     const out = { id: id(p) };

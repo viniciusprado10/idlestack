@@ -1,5 +1,12 @@
 # Progresso — quadro do agente mestre
 
+## Versão 1.2.1 — 2026-12-12 (Otimizar de verdade)
+
+- O botão 🧹 de cada conta e o "Otimizar todas" passam a reiniciar a conta num processo novo (modo completo), que
+  libera a memória acumulada pelo jogo; a limpeza leve liberava só ~20 MB. Confirmação nativa com "Não perguntar de
+  novo" (`optimizeNoAsk`); em "Otimizar todas" a conta em foco é a última. A leve continua no modo automático e na API.
+- Testes: 572 unitários; e2e novo do botão (cancelar, confirmar, não perguntar de novo) e "Otimizar todas" em modo completo.
+
 ## Versão 1.2.0 — 2026-12-11 (lives da Twitch e janela de Lives)
 
 **Feito** (pesquisa e decisões em `docs/plano-lives.md`)

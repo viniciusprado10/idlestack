@@ -151,9 +151,11 @@ export function optimizeTooltip(last, now = Date.now()) {
   return `${head}\nÚltima (${who}): ${optimizationText(last)} ${formatAgo(last.at, now)}`;
 }
 
-/** Contas que "Otimizar todas" percorre: as ligadas, na ordem da lista. */
+/** Contas que "Otimizar todas" percorre: as ligadas, na ordem da lista; a conta em foco vai por último. */
 export function optimizeAllTargets(config) {
-  return (config?.accounts ?? []).filter((a) => a.running).map((a) => a.id);
+  const ids = (config?.accounts ?? []).filter((a) => a.running).map((a) => a.id);
+  const focused = config?.focusedId;
+  return ids.includes(focused) ? [...ids.filter((x) => x !== focused), focused] : ids;
 }
 
 /** "Otimizando 2/5…" (done = quantas já terminaram). */

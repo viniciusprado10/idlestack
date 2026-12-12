@@ -577,13 +577,14 @@ function setOptResult(id, text, error) {
 }
 
 /** Otimização leve de uma conta. Devolve `{ result }`, `{ error }` ou null (já ocupada / indisponível). */
-async function optimizeOne(id) {
+async function optimizeOne(id, { confirmed = false } = {}) {
   if (!hasOptimize() || optUi.get(id)?.busy) return null;
+  if (!confirmed && !(await deck.confirmOptimize(1).catch(() => false))) return null;
   optUi.set(id, { busy: true, text: 'otimizando…', error: false, until: Infinity });
   const cell = cellOf(id);
   if (cell) paintOptimize(cell, id);
   try {
-    const result = await deck.optimizeAccount(id, 'light');
+    const result = await deck.optimizeAccount(id, 'full');
     setOptResult(id, optimizationText(result), false);
     return { result };
   } catch (err) {
@@ -723,6 +724,7 @@ async function optimizeAll() {
   if (optimizingAll || !hasOptimize()) return;
   const ids = optimizeAllTargets(cfg());
   if (!ids.length) return;
+  if (!(await deck.confirmOptimize(ids.length).catch(() => false))) return;
   optimizingAll = true;
   clearTimeout(allSummaryTimer);
   setText(optimizeAllStatus, '');
@@ -732,7 +734,7 @@ async function optimizeAll() {
       allProgress = optimizeAllProgress(i, ids.length);
       paintOptimizeAll();
       if (!findAcc(ids[i])?.running) continue; // desligada no meio do caminho
-      const r = await optimizeOne(ids[i]);
+      const r = await optimizeOne(ids[i], { confirmed: true });
       if (r) results.push(r);
     }
   } finally {
