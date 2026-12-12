@@ -127,9 +127,13 @@ test('M3: "Limpar dados" sai da página antes de apagar e volta com sessão nova
   await expect
     .poll(async () => (await cookies(app, a.id)).map((c) => `${c.name}=${c.value}`).join(';'), { timeout: 15_000 })
     .toMatch(new RegExp(`^acct=(?!${before.value.replace(/[^\w]/g, '\\$&')}$)`));
-  const after = await cookies(app, a.id);
-  expect(after).toHaveLength(1); // nada do "save" do pagehide
-  expect(after[0].value).not.toBe(before.value); // o servidor viu um visitante novo
+  // estado final estável: um só cookie, novo (nada do "save" do pagehide; o servidor viu um visitante novo).
+  // A leitura logo após o recarregamento pode pegar a sessão vazia por um instante: espera estabilizar.
+  await expect
+    .poll(async () => (await cookies(app, a.id)).map((c) => `${c.name}=${c.value === before.value ? 'ANTIGO' : 'novo'}`).join(';'), { timeout: 15_000 })
+    .toBe('acct=novo');
+  await new Promise((r) => setTimeout(r, 1_000));
+  expect((await cookies(app, a.id)).map((c) => c.name)).toEqual(['acct']);
   await expect.poll(() => okCount(win), { timeout: 15_000 }).toBe(1);
   await app.close();
 });
