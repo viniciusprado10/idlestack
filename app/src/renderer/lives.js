@@ -206,7 +206,7 @@ function renderSide() {
       el(
         'button',
         { type: 'button', 'data-legacy': l.id, onclick: () => act(() => api.importLegacy(accountId, l.id)) },
-        `Trazer os ${l.channels.length} canais de "${l.name}" para a Kick desta conta`,
+        `Trazer ${l.channels.length === 1 ? "o canal" : `os ${l.channels.length} canais`} de "${l.name}" para a Kick desta conta`,
       ),
     ),
   );
