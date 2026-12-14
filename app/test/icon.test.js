@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
-import { ICO_SIZES, drawLogo, encodePng, logoIco, logoPng, logoSvg } from '../src/main/icon.js';
+import { ICO_SIZES, LOGO, drawLogo, encodePng, logoFaces, logoIco, logoPng, logoSvg } from '../src/main/icon.js';
 
 const assets = path.join(path.dirname(fileURLToPath(import.meta.url)), '../src/assets');
 
@@ -33,20 +33,25 @@ describe('ícone do IdleStack', () => {
     expect(zlib.inflateSync(chunks[1].data)).toHaveLength((32 * 4 + 1) * 32);
   });
 
-  it('cantos transparentes, fundo em degradê azul → violeta, carta branca na frente e Z escuro', () => {
+  it('cantos transparentes, fundo quase preto, placas roxas empilhadas em diagonal e topo verde-lima', () => {
     const size = 64;
     const px = drawLogo(size);
     const at = (x, y) => [...px.subarray((y * size + x) * 4, (y * size + x) * 4 + 4)];
     expect(at(0, 0)[3]).toBe(0);
     expect(at(size - 1, size - 1)[3]).toBe(0);
-    const topLeft = at(6, 12); // fundo perto do canto superior esquerdo: mais azul
-    const bottomRight = at(58, 52); // perto do inferior direito: mais violeta
-    expect(topLeft[3]).toBe(255);
-    expect(topLeft[0]).toBeLessThan(bottomRight[0]);
-    expect(at(Math.round(0.15 * size), Math.round(0.62 * size)).slice(0, 3)).toEqual([255, 255, 255]); // carta da frente
-    const center = at(Math.round(0.33 * size), Math.round(0.62 * size)); // meio da diagonal do Z: traço escuro
-    expect(center[2]).toBeGreaterThan(center[0] + 60);
-    expect(center[0]).toBeLessThan(160);
+    const bg = at(6, 32); // fundo à esquerda: escuro
+    expect(bg[3]).toBe(255);
+    expect(Math.max(...bg.slice(0, 3))).toBeLessThan(60);
+    const top = at(Math.round(0.58 * size), Math.round(0.27 * size)); // centro da face de cima da placa do topo
+    expect(top[1]).toBeGreaterThan(220); // verde-lima: G alto, B baixo
+    expect(top[2]).toBeLessThan(90);
+    const left = at(Math.round(0.3 * size), Math.round(0.72 * size)); // face esquerda da placa de baixo: roxo
+    expect(left[2]).toBeGreaterThan(left[1] + 80);
+    expect(left[0]).toBeGreaterThan(left[1]);
+    // a pilha se inclina: a placa de cima está mais à direita que a de baixo
+    const [[x0], , [x2]] = LOGO.slabs;
+    expect(x2).toBeGreaterThan(x0);
+    expect(logoFaces()).toHaveLength(LOGO.slabs.length * 3);
   });
 
   it('SVG e .ico com os tamanhos do Windows', () => {
@@ -73,5 +78,13 @@ describe('ícone do IdleStack', () => {
     expect(fs.readFileSync(path.join(assets, 'tray@2x.png')).equals(logoPng(32))).toBe(true);
     expect(fs.readFileSync(path.join(assets, 'icon.svg'), 'utf8')).toBe(logoSvg());
     expect(fs.readFileSync(path.join(assets, 'icon.ico')).equals(fs.readFileSync(path.join(assets, '../../build/icon.ico')))).toBe(true);
+    expect(fs.readFileSync(path.join(assets, '../../build/icons/512x512.png')).equals(logoPng(512))).toBe(true);
+  });
+
+  it('ícones do site em dia com o desenho', () => {
+    const site = path.join(assets, '../../../site');
+    expect(fs.readFileSync(path.join(site, 'icon.svg'), 'utf8')).toBe(logoSvg());
+    expect(fs.readFileSync(path.join(site, 'favicon.png')).equals(logoPng(32))).toBe(true);
+    expect(fs.readFileSync(path.join(site, 'og.png')).equals(logoPng(512))).toBe(true);
   });
 });

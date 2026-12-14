@@ -1,52 +1,62 @@
-// Ícone próprio do IdleStack: quadrado arredondado com o degradê azul-violeta da UI (#6d7cff → #a46bff, 135°),
-// quatro "janelas" em cascata (a pilha de contas) e, na da frente, um "zZ" de idle (Z grosso escuro, z fino violeta).
-// Uma única descrição geométrica (LOGO) gera o SVG (logoSvg) e o rasterizador sem dependências (drawLogo).
-// `scripts/make-icon.js` grava src/assets (bandeja, janela, .ico, .svg) e build/icons (PNG 16–512);
+// Ícone próprio do IdleStack: quadrado arredondado quase preto (degradê roxo-escuro → preto, 135°) com três placas
+// isométricas empilhadas em diagonal — cada uma deslocada para a direita em relação à de baixo — formando um bloco
+// inclinado (a pilha de contas). Faces laterais em roxo; a face de cima da placa do topo em verde-lima (a conta "ligada").
+// Uma única descrição geométrica (LOGO/logoFaces) gera o SVG (logoSvg) e o rasterizador sem dependências (drawLogo).
+// `scripts/make-icon.js` grava src/assets (bandeja, janela, .ico, .svg), build/icons (PNG 16–512) e os ícones do site;
 // test/icon.test.js confere que os arquivos estão em dia.
 import zlib from 'node:zlib';
 
-const FROM = [0x6d, 0x7c, 0xff];
-const TO = [0xa4, 0x6b, 0xff];
-const INK = [0x4a, 0x3f, 0xd8]; // "Z" grande: tom escuro do degradê
-const INK2 = [0x9a, 0x5c, 0xf5]; // "z" pequeno: violeta do fim do degradê
+const BG_FROM = [0x24, 0x14, 0x40]; // roxo bem escuro (canto superior esquerdo)
+const BG_TO = [0x08, 0x07, 0x0d]; // quase preto (canto inferior direito)
+const TOP = [0xa7, 0x7b, 0xff]; // face de cima das placas: roxo claro
+const LEFT = [0x75, 0x45, 0xe8]; // face da esquerda: roxo
+const RIGHT = [0x4c, 0x26, 0xa8]; // face da direita: roxo escuro
+const LIME = [0xa6, 0xff, 0x2e]; // face de cima da placa do topo: verde-lima
 const SUB = 4; // supersampling 4×4 para bordas suaves
 
-/** Geometria em coordenadas normalizadas (0..1). Cartas: [x0, y0, x1, y1, opacidade do branco], do fundo à frente. */
+/** Geometria em coordenadas normalizadas (0..1). Placas: centro da face de cima, de baixo para cima. */
 export const LOGO = Object.freeze({
-  radius: 0.23,
-  cards: [
-    [0.38, 0.12, 0.88, 0.5, 0.25],
-    [0.29, 0.22, 0.79, 0.6, 0.45],
-    [0.2, 0.32, 0.7, 0.7, 0.7],
-    [0.11, 0.42, 0.61, 0.8, 1],
-  ],
-  cardRadius: 0.06,
-  // letras "Z": caixa [x0, y0, x1, y1] e meia espessura do traço
-  marks: [
-    { box: [0.23, 0.52, 0.43, 0.72], half: 0.03 },
-    { box: [0.47, 0.46, 0.56, 0.55], half: 0.018 },
+  radius: 0.22,
+  w: 0.52, // largura do losango de cima
+  h: 0.3, // altura do losango (≈ isométrico)
+  t: 0.11, // espessura da placa
+  slabs: [
+    [0.42, 0.6],
+    [0.5, 0.435],
+    [0.58, 0.27],
   ],
 });
 
-/** Pontos do "Z" na caixa: topo, diagonal, base. */
-function zPoints([x0, y0, x1, y1]) {
-  return [[x0, y0], [x1, y0], [x0, y1], [x1, y1]];
-}
-
-/** Os traços de cada letra: [[[x0, y0], [x1, y1]], ...] por letra. */
-export function markSegments() {
-  return LOGO.marks.map(({ box }) => {
-    const p = zPoints(box);
-    return [[p[0], p[1]], [p[1], p[2]], [p[2], p[3]]];
+/** Faces (polígonos convexos) na ordem de pintura: placa de baixo primeiro; em cada placa esquerda, direita, topo. */
+export function logoFaces() {
+  const { w, h, t, slabs } = LOGO;
+  const faces = [];
+  slabs.forEach(([cx, cy], i) => {
+    const top = i === slabs.length - 1 ? LIME : TOP;
+    const L = [cx - w / 2, cy];
+    const R = [cx + w / 2, cy];
+    const N = [cx, cy - h / 2];
+    const S = [cx, cy + h / 2];
+    faces.push({ color: LEFT, pts: [L, S, [S[0], S[1] + t], [L[0], L[1] + t]] });
+    faces.push({ color: RIGHT, pts: [S, R, [R[0], R[1] + t], [S[0], S[1] + t]] });
+    faces.push({ color: top, pts: [N, R, S, L] });
   });
+  return faces;
 }
 
-/** Distância do ponto (px,py) ao segmento a→b. */
-function segDist(px, py, [ax, ay], [bx, by]) {
-  const dx = bx - ax;
-  const dy = by - ay;
-  const t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy)));
-  return Math.hypot(px - (ax + t * dx), py - (ay + t * dy));
+/** Ponto dentro do polígono convexo (qualquer sentido)? */
+function inConvex(x, y, pts) {
+  let sign = 0;
+  for (let i = 0; i < pts.length; i++) {
+    const [ax, ay] = pts[i];
+    const [bx, by] = pts[(i + 1) % pts.length];
+    const c = (bx - ax) * (y - ay) - (by - ay) * (x - ax);
+    if (c === 0) continue;
+    const s = c > 0 ? 1 : -1;
+    if (sign && s !== sign) return false;
+    sign = s;
+  }
+  return true;
 }
 
 /** Dentro do retângulo arredondado [x0,y0,x1,y1] com raio r? */
@@ -57,27 +67,15 @@ function inRoundedRect(x, y, x0, y0, x1, y1, r) {
   return Math.hypot(x - cx, y - cy) <= r;
 }
 
-const MARK = markSegments();
-const MARK_COLORS = [INK, INK2];
-
-/** Cor das letras no ponto ou null. */
-function markAt(x, y) {
-  for (let i = 0; i < MARK.length; i++) {
-    if (MARK[i].some(([a, b]) => segDist(x, y, a, b) <= LOGO.marks[i].half)) return MARK_COLORS[i];
-  }
-  return null;
-}
+const FACES = logoFaces();
 
 /** Cor (RGB 0..255) num ponto dentro do fundo. */
 function colorAt(x, y) {
-  const t = (x + y) / 2; // 135°: do canto superior esquerdo ao inferior direito
-  let rgb = FROM.map((c, i) => c + (TO[i] - c) * t);
-  for (const [x0, y0, x1, y1, op] of LOGO.cards) {
-    if (inRoundedRect(x, y, x0, y0, x1, y1, LOGO.cardRadius)) rgb = rgb.map((c) => c + (255 - c) * op);
-  }
-  const mark = markAt(x, y);
-  if (mark) rgb = mark.slice();
-  return rgb;
+  let rgb = null;
+  for (const f of FACES) if (inConvex(x, y, f.pts)) rgb = f.color;
+  if (rgb) return rgb;
+  const k = (x + y) / 2; // 135°: do canto superior esquerdo ao inferior direito
+  return BG_FROM.map((c, i) => c + (BG_TO[i] - c) * k);
 }
 
 /** RGBA (Uint8Array, size×size×4) do ícone. */
@@ -109,33 +107,21 @@ export function drawLogo(size) {
   return out;
 }
 
-const hex = (rgb) => '#' + rgb.map((c) => c.toString(16).padStart(2, '0')).join('');
+const hex = (rgb) => '#' + rgb.map((c) => Math.round(c).toString(16).padStart(2, '0')).join('');
 const n = (v) => +(v * 512).toFixed(2);
 
 /** O mesmo desenho em SVG (viewBox 0 0 512 512). */
 export function logoSvg() {
   const r = n(LOGO.radius);
-  const cards = LOGO.cards
-    .map(
-      ([x0, y0, x1, y1, op]) =>
-        `  <rect x="${n(x0)}" y="${n(y0)}" width="${n(x1 - x0)}" height="${n(y1 - y0)}" rx="${n(LOGO.cardRadius)}" fill="#ffffff"${op < 1 ? ` fill-opacity="${op}"` : ''}/>`,
-    )
-    .join('\n');
-  const letters = LOGO.marks
-    .map(({ box, half }, i) => {
-      const d = zPoints(box).map(([x, y], k) => `${k ? 'L' : 'M'}${n(x)} ${n(y)}`).join(' ');
-      return `  <path d="${d}" fill="none" stroke="${hex(MARK_COLORS[i])}" stroke-width="${n(half * 2)}" stroke-linecap="round" stroke-linejoin="round"/>`;
-    })
-    .join('\n');
+  const faces = FACES.map((f) => `  <polygon points="${f.pts.map(([x, y]) => `${n(x)},${n(y)}`).join(' ')}" fill="${hex(f.color)}"/>`).join('\n');
   return [
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">',
     '  <title>IdleStack</title>',
     '  <defs>',
-    `    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${hex(FROM)}"/><stop offset="1" stop-color="${hex(TO)}"/></linearGradient>`,
+    `    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${hex(BG_FROM)}"/><stop offset="1" stop-color="${hex(BG_TO)}"/></linearGradient>`,
     '  </defs>',
     `  <rect width="512" height="512" rx="${r}" fill="url(#g)"/>`,
-    cards,
-    letters,
+    faces,
     '</svg>',
     '',
   ].join('\n');
