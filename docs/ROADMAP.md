@@ -121,4 +121,11 @@ modo "Leve" (shared texture), clique automático do bônus da Twitch/Kick (termo
 - [x] Lives sem congelar; "Rodar sempre normal" por conta; sem falsos alertas; nada congelado ao sair/pausar
 - [x] Medição e2e (CPU ~65% menor por conta de jogo)
 - [ ] Medição com jogo real + outro jogo pesado aberto (CPU/GPU no Gerenciador de Tarefas)
-- [ ] Release 1.3.0
+- [x] Release 1.3.0
+
+## Versão 1.3.1 — Link de live no jogo → Lives da conta
+
+- [x] Link da Twitch/Kick aberto pelo jogo (popup ou navegação, só com clique real) entra nas lives da conta
+- [x] Janela Lives abre na conta, na aba da plataforma e na live, com aviso (adicionada/religada/já estava/limite)
+- [ ] Conferir com os links reais dos jogos
+- [x] Release 1.3.1

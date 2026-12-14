@@ -60,5 +60,6 @@
 .lv-add { display: flex; gap: 6px; }
 .lv-add input { width: 260px; font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px; }
 .lv-add-error { color: var(--bad); font-size: 12px; }
+.lv-note { color: var(--ok); font-size: 12px; }
 .lv-copy-list { display: flex; flex-direction: column; gap: 4px; margin: 8px 0; max-height: 300px; overflow-y: auto; }
 .lv-copy-list label { flex-direction: row; align-items: center; gap: 6px; margin: 0; color: var(--text); }

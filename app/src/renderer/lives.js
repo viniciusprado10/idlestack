@@ -392,12 +392,36 @@ $('#form-copy').addEventListener('submit', async (e) => {
 
 // ---------------------------------------------------------------- estado
 
+// 1.3.1: live clicada num jogo: abre na conta dela, na aba da plataforma, com a live selecionada
+let noteTimer = null;
+function applyFocus(f) {
+  if (!f || !state?.accounts.some((a) => a.id === f.accountId)) return;
+  accountId = f.accountId;
+  platform = f.platform;
+  if (f.channel) selectedByAccount.set(accountId, liveKey(f.platform, f.channel));
+  setText($('#lv-add-error'), '');
+  setText($('#lv-note'), f.note ?? '');
+  clearTimeout(noteTimer);
+  noteTimer = setTimeout(() => setText($('#lv-note'), ''), 15_000);
+  const it = selectedItem();
+  api.select(it ? accountId : null, it?.platform, it?.channel).catch(() => {});
+  scheduleBounds();
+  render();
+}
+
 api.onState((s) => {
   state = s;
   render();
 });
-api.getState().then((s) => {
-  state ??= s;
+api.onFocus(async (f) => {
+  state = await api.getState().catch(() => state); // a lista já tem a live nova
   render();
+  applyFocus(f);
+});
+api.getState().then((s) => {
+  const { focus, ...rest } = s;
+  state ??= rest;
+  render();
+  applyFocus(focus);
   scheduleBounds();
 });

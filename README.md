@@ -187,6 +187,11 @@ Para jogos que dão recompensas a quem assiste lives: clique em **📺 Lives** n
   canal lidos da página (só leitura), **Abrir no navegador**.
 - Rodapé: **+ Abrir outra live** (aceita `nome`, `twitch.tv/nome` ou `kick.com/nome`; Twitch: 3–25 letras, números
   ou `_`; Kick: até 25 letras, números, `_` ou `-`), **Copiar lista para outras contas** e o consumo das lives.
+- **Link de live dentro do jogo** (1.3.1): ao clicar num link da Twitch ou da Kick dentro de um jogo, o canal entra
+  nas lives **daquela conta** (ligado e sem som) e a janela de Lives abre na aba da plataforma, com a live
+  selecionada, para seguir recebendo pontos em segundo plano com o login da conta. Só vale com um clique seu na
+  conta (anúncio não consegue colocar live na lista); se a conta estiver navegando na própria Twitch/Kick, os links
+  funcionam normalmente.
 
 Live encerrada (nenhum vídeo andando por ~1 min) é descarregada e reconferida a cada 5 min (ajustável); depois de
 uma raid, a página volta ao canal certo se ninguém mexer nela por 2 min. Sem som por padrão; as lives ficam numa

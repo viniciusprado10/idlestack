@@ -10,7 +10,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ConfigStore, MAX_ACCOUNTS, MAX_GROUPS, newAccount, newGroup, writeFileAtomic } from './config.js';
 import { channelUrl } from '../shared/live.js';
-import { PLATFORM_BASE, PLATFORM_LABEL, fullLiveKey, legacyLiveItems, liveKey, liveUrl, MAX_LIVES_PER_ACCOUNT, mergeLiveItems, moveLiveItem, sanitizeLivesSettings, setPlatformEnabled } from '../shared/lives.js';
+import { PLATFORM_BASE, PLATFORM_LABEL, addLiveFromLink, fullLiveKey, isLiveSite, liveFromUrl, liveLinkNote, legacyLiveItems, liveKey, liveUrl, MAX_LIVES_PER_ACCOUNT, mergeLiveItems, moveLiveItem, sanitizeLivesSettings, setPlatformEnabled } from '../shared/lives.js';
 import { LiveManager, liveAccounts } from './lives.js';
 import { AccountManager } from './accounts.js';
 import { IpcError, LIVES_VALIDATORS, registerIpc, validate } from './ipc.js';
@@ -259,6 +259,44 @@ function openLivesWindow() {
   lives.attachWindow(w);
 }
 
+let pendingLiveFocus = null; // 1.3.1: live trazida do jogo, para a janela Lives que ainda está carregando
+
+/** A janela Lives mostra esta conta, a aba da plataforma e a live (e o aviso do que aconteceu). */
+function focusLivesWindow(focus) {
+  const w = livesWin;
+  if (w && !w.isDestroyed() && !w.webContents.isLoading()) {
+    w.webContents.send('lives-focus', focus);
+    openLivesWindow();
+    return;
+  }
+  pendingLiveFocus = focus;
+  openLivesWindow();
+}
+
+/**
+ * 1.3.1: o jogo abriu um link de live da Twitch/Kick (clique real, conferido em hardenAccountContents). Em vez de
+ * negar o popup, o canal entra nas lives desta conta (partição dela, login dela na plataforma) e a janela Lives
+ * abre nele. → true quando desviou; false deixa as regras normais de popup decidirem.
+ */
+function onGameLiveLink(accountId, url, opener) {
+  if (!lives || isLiveSite(opener)) return false; // conta navegando na própria Twitch/Kick: links seguem normais
+  const live = liveFromUrl(url, LIVES_OPTIONS.bases ?? PLATFORM_BASE);
+  const acc = store.data.accounts.find((a) => a.id === accountId);
+  if (!live || !acc || acc.kind === 'live') return false;
+  const { platform, channel } = live;
+  let status = 'already';
+  store.update((d) => {
+    const a = d.accounts.find((x) => x.id === accountId);
+    const res = addLiveFromLink(a.lives.items, platform, channel);
+    status = res.status;
+    a.lives.items = res.items;
+  });
+  if (status === 'enabled') lives.forgetEnded(fullLiveKey(accountId, platform, channel));
+  if (status === 'added' || status === 'enabled') lives.reconcile();
+  focusLivesWindow({ accountId, platform, channel: status === 'full' ? null : channel, note: liveLinkNote(status, platform, channel) });
+  return true;
+}
+
 /** Conta de jogo (as lives são dela); a conta "Live (Kick)" antiga não entra aqui. */
 function findLiveAccount(id) {
   const acc = findAccount(id);
@@ -319,7 +357,11 @@ function openLiveLogin(accountId, platform) {
 const liveLoginWindows = []; // DEV/e2e: janelas de login abertas
 
 const livesHandlers = {
-  'lives:state': () => livesState(),
+  'lives:state': () => {
+    const focus = pendingLiveFocus;
+    pendingLiveFocus = null;
+    return { ...livesState(), focus };
+  },
   'lives:add': ({ accountId, platform, channel }) => {
     const acc = findLiveAccount(accountId);
     if (acc.lives.items.some((x) => liveKey(x.platform, x.channel) === liveKey(platform, channel))) throw new IpcError('esse canal já está na lista');
@@ -1396,6 +1438,7 @@ app.whenReady().then(() => {
     live: LIVE_OPTIONS,
     beforeClose: (id) => gameMode?.wake(id) ?? null, // 1.3.0: página congelada volta a rodar antes de fechar
     isCycling: (id) => gameMode?.cycling(id) === true,
+    onLiveLink: onGameLiveLink, // 1.3.1: live clicada no jogo vai para a janela Lives da conta
   });
   if (START_HIDDEN) accounts.park(); // as contas já nascem estacionadas
   lives = new LiveManager({

@@ -1,5 +1,27 @@
 # Progresso — quadro do agente mestre
 
+## Versão 1.3.1 — 2026-12-14 (link de live no jogo → Lives da conta)
+
+**Problema**: clicar numa live da Twitch/Kick dentro de um jogo não fazia nada (popup para outro site é negado);
+para ganhar pontos era preciso copiar o canal para a janela Lives à mão.
+
+**Feito**
+1. `shared/lives.js`: `liveFromUrl` (twitch.tv, www./m.twitch.tv, `player.twitch.tv/?channel=`, kick.com,
+   www.kick.com, `player.kick.com/<canal>`; só https sem porta/usuário; caminhos reservados recusados; nos e2e só as
+   bases locais), `isLiveSite`, `addLiveFromLink` (entra ligada e sem som / religa / já estava / limite de 30) e
+   `liveLinkNote`.
+2. `security.js` `hardenAccountContents({ onLiveLink })`: no `setWindowOpenHandler` e no `will-navigate` do quadro
+   principal, com gesto real recente (mesma trava M2 dos popups), o link é entregue ao main e negado/cancelado: o
+   jogo fica onde está. Subquadros e sem gesto: nada muda.
+3. `main.js` `onGameLiveLink`: ignora contas navegando na própria Twitch/Kick e contas "Live (Kick)" antigas; grava
+   na lista da conta, replaneja e abre a janela Lives na conta/aba/live (`lives-focus`; janela nova pega o pedido em
+   `lives:state`). A live roda na partição da conta (login e pontos dela). Nenhum canal novo do renderer para o main.
+4. Janela Lives: aviso em `#lv-note` (15 s).
+5. Testes: `test/live-link.test.js` (34) e `e2e/live-link.spec.js` (sem clique não entra; popup → Twitch; navegação →
+   Kick com a janela já aberta em outra conta; repetido não duplica; jogo continua em `/jogo`; partição da conta).
+
+**Validação**: vitest 635/635, check-security ok, e2e lives/rodada5/live-link ok.
+
 ## Versão 1.3.0 — 2026-12-12 (🎮 Modo jogo)
 
 **Problema**: com o IdleStack minimizado os jogos seguiam a todo vapor (throttling desligado de propósito +

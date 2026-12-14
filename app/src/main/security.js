@@ -326,14 +326,20 @@ export function popupAllowed({ now, lastInputAt, parked }) {
  * Aplica as regras de navegação a um webContents de conta (e aos popups que ele abrir).
  * `mayOpenPopup()`: gesto recente e não estacionada (popupAllowed); sem ela, nenhum popup abre.
  */
-export function hardenAccountContents(wc, { mayOpenPopup = () => false, accountName = () => '' } = {}) {
+export function hardenAccountContents(wc, { mayOpenPopup = () => false, accountName = () => '', onLiveLink = null } = {}) {
   const guard = (event, url) => {
     if (!isNavigationAllowed(url)) event.preventDefault();
   };
-  wc.on('will-navigate', guard);
+  // 1.3.1: link de live da Twitch/Kick clicado no jogo vai para as Lives desta conta (só com clique real recente)
+  const liveLink = (url) => typeof onLiveLink === 'function' && mayOpenPopup() && onLiveLink(url, wc.getURL()) === true;
+  wc.on('will-navigate', (event, url) => {
+    if (event.isMainFrame !== false && liveLink(url)) return event.preventDefault();
+    guard(event, url);
+  });
   wc.on('will-redirect', guard);
   stopDisallowedNavigations(wc, (url) => isNavigationAllowed(url));
   wc.setWindowOpenHandler(({ url }) => {
+    if (liveLink(url)) return { action: 'deny' };
     if (decideWindowOpen(wc.getURL(), url) !== 'popup') return { action: 'deny' };
     if (!mayOpenPopup()) return { action: 'deny' }; // M2: sem gesto real recente, ou estacionada
     return {

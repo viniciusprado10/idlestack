@@ -28,6 +28,12 @@ contextBridge.exposeInMainWorld('lives', {
   importLegacy: (accountId, fromId) => call('lives:importLegacy', { accountId, fromId }),
   select: (accountId, platform, channel) => call('lives:select', accountId ? ref(accountId, platform, channel) : { accountId: null }),
   setBounds: (rect) => call('lives:bounds', rect ?? null),
+  // 1.3.1: live clicada num jogo → mostrar esta conta/plataforma/live e o aviso
+  onFocus: (cb) => {
+    const handler = (_event, data) => cb(data);
+    ipcRenderer.on('lives-focus', handler);
+    return () => ipcRenderer.removeListener('lives-focus', handler);
+  },
   onState: (cb) => {
     const handler = (_event, data) => cb(data);
     ipcRenderer.on('lives-state', handler);

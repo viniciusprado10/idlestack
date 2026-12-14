@@ -35,9 +35,10 @@ export class AccountManager {
    * getConfig(): config atual (para o som efetivo);
    * onContents(wc, id): chamado uma vez por webContents de conta criado (atalhos, foco, menu).
    */
-  constructor({ win, onChange, getConfig, onContents, prepare, createParkWindow, live = {}, beforeClose = null, isCycling = null }) {
+  constructor({ win, onChange, getConfig, onContents, prepare, createParkWindow, live = {}, beforeClose = null, isCycling = null, onLiveLink = null }) {
     this.win = win;
     this.onChange = onChange;
+    this.onLiveLink = onLiveLink; // 1.3.1: link de live clicado no jogo → janela Lives desta conta
     this.getConfig = getConfig ?? (() => null);
     this.onContents = onContents;
     // prepare(id): promessa que deixa a sessão pronta (extensões ligadas na conta) antes de a página abrir
@@ -628,6 +629,7 @@ export class AccountManager {
     hardenAccountContents(wc, {
       mayOpenPopup: () => popupAllowed({ now: Date.now(), lastInputAt: rt.lastInputAt, parked: this.parked }),
       accountName: () => rt.acc.name, // título fixo dos popups: "endereço — conta" (rodada 8)
+      onLiveLink: (url, opener) => this.onLiveLink?.(rt.acc.id, url, opener) === true,
     });
     // rodada 8 (achado 2): endereço atual da conta, da URL real do quadro principal (a página não escolhe)
     const setOrigin = (url) => {

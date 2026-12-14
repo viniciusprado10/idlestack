@@ -90,6 +90,75 @@ export function loginUrl(platform, bases = PLATFORM_BASE) {
   return platform === 'twitch' ? `${bases.twitch}/login` : `${bases.kick}/`;
 }
 
+/** Hosts reais de cada plataforma que levam a um canal (a página do canal ou o player embutido). */
+const LIVE_HOSTS = Object.freeze({
+  twitch: new Set(['twitch.tv', 'www.twitch.tv', 'm.twitch.tv']),
+  kick: new Set(['kick.com', 'www.kick.com']),
+});
+const PLAYER_HOSTS = Object.freeze({ twitch: 'player.twitch.tv', kick: 'player.kick.com' });
+
+/**
+ * 1.3.1: link aberto por um jogo → { platform, channel } se for o canal de uma live da Twitch ou da Kick
+ * (twitch.tv/nome, m.twitch.tv/nome, player.twitch.tv/?channel=nome, kick.com/nome, player.kick.com/nome);
+ * senão null. Só https (ou a base dos e2e). `bases` diferente das reais: só os endereços dela valem.
+ */
+export function liveFromUrl(url, bases = PLATFORM_BASE) {
+  let u;
+  try {
+    u = new URL(String(url ?? ''));
+  } catch {
+    return null;
+  }
+  for (const p of PLATFORMS) {
+    if (bases[p] !== PLATFORM_BASE[p]) {
+      const channel = channelFromLiveUrl(p, u.href, bases);
+      if (channel) return { platform: p, channel };
+      continue;
+    }
+    if (u.protocol !== 'https:' || u.username || u.password || (u.port && u.port !== '443')) continue;
+    const host = u.hostname.toLowerCase();
+    let name = null;
+    if (LIVE_HOSTS[p].has(host)) name = u.pathname.split('/')[1] ?? '';
+    else if (host === PLAYER_HOSTS[p]) name = p === 'twitch' ? u.searchParams.get('channel') : u.pathname.split('/')[1];
+    if (name && isLiveChannel(p, name)) return { platform: p, channel: name };
+  }
+  return null;
+}
+
+/** O endereço é de um site de live (a conta está navegando na própria Twitch/Kick: seus links não são desviados). */
+export function isLiveSite(url) {
+  try {
+    const host = new URL(String(url ?? '')).hostname.toLowerCase();
+    return /(^|\.)(twitch\.tv|kick\.com)$/.test(host);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * 1.3.1: o canal clicado no jogo entra na lista da conta (ligado e sem som) ou é religado se já estava lá.
+ * → { items, status }: 'added' | 'enabled' | 'already' | 'full' (lista no limite; nada muda).
+ */
+export function addLiveFromLink(items, platform, channel) {
+  const key = liveKey(platform, channel);
+  const found = items.find((x) => liveKey(x.platform, x.channel) === key);
+  if (found) {
+    if (found.enabled) return { items, status: 'already' };
+    return { items: items.map((x) => (x === found ? { ...x, enabled: true } : x)), status: 'enabled' };
+  }
+  if (items.length >= MAX_LIVES_PER_ACCOUNT) return { items, status: 'full' };
+  return { items: [...items, { platform, channel, enabled: true, muted: true }], status: 'added' };
+}
+
+/** Aviso mostrado na janela Lives depois do clique no jogo. */
+export function liveLinkNote(status, platform, channel) {
+  const where = `${channel} (${PLATFORM_LABEL[platform]})`;
+  if (status === 'added') return `${where} veio do jogo e entrou nas lives desta conta.`;
+  if (status === 'enabled') return `${where} veio do jogo e foi religada.`;
+  if (status === 'full') return `Limite de ${MAX_LIVES_PER_ACCOUNT} lives por conta: remova uma para trazer ${where}.`;
+  return `${where} já está nas lives desta conta.`;
+}
+
 /** Canal da URL atual (trecho logo depois da base) se a origem for a da base; senão null. */
 export function channelFromLiveUrl(platform, url, bases = PLATFORM_BASE) {
   let u;
