@@ -163,6 +163,7 @@ test('grupos (UI): criar, renomear, recolher, filtrar a grade e remover', async 
   await waitOk(win, 4);
 
   // renomear pela UI
+  await win.click(`[data-key="g:${g1.id}:more"]`);
   await win.click(`[data-key="g:${g1.id}:rename"]`);
   await expect(win.locator('#group-title')).toHaveText('Renomear grupo');
   await win.fill('#form-group input[name="name"]', 'Mains');
@@ -218,6 +219,7 @@ test('grupos (UI): criar, renomear, recolher, filtrar a grade e remover', async 
     .toEqual([false, false, true, false]);
 
   // remover o grupo 2 (o filtrado) pela UI: confirmação → contas vão para "Sem grupo", filtro volta a "todas"
+  await win.click(`[data-key="g:${g2.id}:more"]`);
   await win.click(`[data-key="g:${g2.id}:remove"]`);
   await expect(win.locator('#dlg-confirm')).toHaveAttribute('open', '');
   await win.click('#confirm-ok');
@@ -282,6 +284,7 @@ test('editar conta pela UI (nome, cor, grupo, URL) e persistência após reinici
   await waitOk(win, 1);
   expect(acc.color).not.toBe('teal');
 
+  await win.click(`[data-key="${acc.id}:more"]`);
   await win.click(`[data-key="${acc.id}:edit"]`);
   await expect(win.locator('#account-title')).toHaveText('Editar conta');
   await expect(win.locator('#form-account input[name="name"]')).toHaveValue('Antiga');
@@ -319,6 +322,7 @@ test('editar conta pela UI (nome, cor, grupo, URL) e persistência após reinici
 test('editar conta pela UI: URL inválida mostra erro e não altera nada; nome com HTML vira texto (S22)', async () => {
   const { app, win } = await launch();
   const [acc] = await addAccounts(win, ['A']);
+  await win.click(`[data-key="${acc.id}:more"]`);
   await win.click(`[data-key="${acc.id}:edit"]`);
   await win.fill('#form-account input[name="url"]', 'file:///C:/Windows/win.ini');
   // o input type=url aceita file:, então o envio chega ao main, que recusa
@@ -327,6 +331,7 @@ test('editar conta pela UI: URL inválida mostra erro e não altera nada; nome c
   expect((await cfgOf(win)).accounts[0].url).toBe(gameUrl('A'));
   await win.click('#dlg-account .js-cancel');
 
+  await win.click(`[data-key="${acc.id}:more"]`);
   await win.click(`[data-key="${acc.id}:edit"]`);
   await win.fill('#form-account input[name="name"]', '<img src=x id=pwn>');
   await win.click('#account-submit');

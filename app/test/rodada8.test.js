@@ -229,6 +229,33 @@ describe('achado 4: aviso de versão nova (S34)', () => {
     expect(() => validate('app:openRelease', { url: 'https://evil.test' })).toThrow();
   });
 
+  it('"Verificar agora" (1.3.0): consulta na hora, mostra o aviso mesmo com a diária desligada, respeita pausa e intervalo', async () => {
+    let config = { ...sanitizeConfig({}), appUpdates: { check: false, lastCheck: null } };
+    let paused = false;
+    let t = 50_000;
+    let tag = 'v1.0.1';
+    const c = new AppUpdateChecker({
+      fetchImpl: async () => ({ status: 200, body: body(`{"tag_name":"${tag}"}`) }),
+      getConfig: () => config,
+      saveLastCheck: (at) => (config = { ...config, appUpdates: { ...config.appUpdates, lastCheck: at } }),
+      isPaused: () => paused,
+      currentVersion: '1.0.1',
+      now: () => t,
+    });
+    expect(await c.checkNow()).toEqual({ available: null, current: '1.0.1' });
+    await expect(c.checkNow()).rejects.toThrow(/aguarde 10 s/);
+    t += 10_000;
+    tag = 'v1.3.0';
+    expect(await c.checkNow()).toEqual({ available: '1.3.0', current: '1.0.1' });
+    expect(c.info().available).toBe('1.3.0'); // diária desligada, mas o usuário pediu
+    expect(config.appUpdates.lastCheck).toBe(t);
+    t += 10_000;
+    paused = true;
+    await expect(c.checkNow()).rejects.toThrow(/pausado/);
+    expect(validate('app:checkUpdate', {})).toBeNull();
+    expect(() => validate('app:checkUpdate', { url: 'x' })).toThrow();
+  });
+
   it('check-security: api.github.com e sessionFetcher fora do lugar são recusados', () => {
     const real = loadSources();
     const add = (rel, text) => checkSources([...real.filter((f) => f.rel !== rel), { rel, text }]).join('\n');

@@ -982,6 +982,17 @@ const handlers = {
     appInstaller.run(v).finally(pushState);
     return true;
   },
+  // 1.3.0: "Verificar agora" nas Configurações (consulta na hora; o aviso do topo aparece se houver versão nova)
+  'app:checkUpdate': async () => {
+    requireNotPaused();
+    try {
+      return await appUpdate.checkNow();
+    } catch (err) {
+      throw new IpcError(/^(aguarde|o IdleStack)/.test(err?.message) ? err.message : 'não foi possível consultar o GitHub agora');
+    } finally {
+      pushState();
+    }
+  },
   'ntfy:newTopic': () => generateTopic(),
   'ntfy:copyTopic': ({ topic }) => {
     clipboard.writeText(topic);

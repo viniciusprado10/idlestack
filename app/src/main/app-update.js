@@ -108,10 +108,34 @@ export class AppUpdateChecker {
     Object.assign(this, { fetchImpl, getConfig, saveLastCheck, isPaused, currentVersion, onChange, now, url });
     this.available = null;
     this.running = null;
+    this.manualFound = false; // "Verificar agora" achou versão: mostra o aviso mesmo com a consulta diária desligada
+    this.lastManual = 0;
   }
 
   info() {
-    return { available: this.getConfig().appUpdates?.check === false ? null : this.available, current: this.currentVersion };
+    const hidden = this.getConfig().appUpdates?.check === false && !this.manualFound;
+    return { available: hidden ? null : this.available, current: this.currentVersion };
+  }
+
+  /**
+   * 1.3.0 — botão "Verificar agora" das Configurações: consulta na hora (o mesmo pedido sem cookies da verificação
+   * diária), no máximo 1 vez a cada 10 s, nunca com o IdleStack pausado. Erros sobem para a UI mostrar.
+   */
+  async checkNow({ minGapMs = 10_000 } = {}) {
+    if (this.isPaused()) throw new Error('o IdleStack está pausado');
+    const now = this.now();
+    if (now - this.lastManual < minGapMs) throw new Error(`aguarde ${Math.ceil((this.lastManual + minGapMs - now) / 1000)} s para verificar de novo`);
+    this.lastManual = now;
+    if (this.running) await this.running;
+    this.saveLastCheck(now);
+    const v = await fetchLatestVersion({ fetchImpl: this.fetchImpl, url: this.url });
+    const next = v && isNewerVersion(v, this.currentVersion) ? v : null;
+    this.manualFound = !!next;
+    if (next !== this.available) {
+      this.available = next;
+      this.onChange();
+    }
+    return { available: next, current: this.currentVersion };
   }
 
   /** Chamado pelo tique do main: verifica só se for a hora (ver shouldCheckApp). `force`: só o e2e (DEV). */

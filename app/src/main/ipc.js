@@ -250,6 +250,7 @@ export const VALIDATORS = {
   'app:openRelease': (p) => noPayload(p),
   // rodada 9: baixar/conferir/instalar a versão que o MAIN achou (a UI não manda versão nem URL)
   'app:installUpdate': (p) => noPayload(p),
+  'app:checkUpdate': (p) => noPayload(p),
   'app:copyPixCode': (p) => noPayload(p),
   // 1.2.0: abre (ou traz para frente) a janela "Lives", sem dados
   'app:openLives': (p) => noPayload(p),

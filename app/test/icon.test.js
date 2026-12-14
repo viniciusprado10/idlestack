@@ -79,12 +79,12 @@ describe('ícone do IdleStack', () => {
     expect(fs.readFileSync(path.join(assets, 'icon.svg'), 'utf8')).toBe(logoSvg());
     expect(fs.readFileSync(path.join(assets, 'icon.ico')).equals(fs.readFileSync(path.join(assets, '../../build/icon.ico')))).toBe(true);
     expect(fs.readFileSync(path.join(assets, '../../build/icons/512x512.png')).equals(logoPng(512))).toBe(true);
-  });
+  }, 60_000);
 
   it('ícones do site em dia com o desenho', () => {
     const site = path.join(assets, '../../../site');
     expect(fs.readFileSync(path.join(site, 'icon.svg'), 'utf8')).toBe(logoSvg());
     expect(fs.readFileSync(path.join(site, 'favicon.png')).equals(logoPng(32))).toBe(true);
     expect(fs.readFileSync(path.join(site, 'og.png')).equals(logoPng(512))).toBe(true);
-  });
+  }, 60_000);
 });

@@ -50,6 +50,7 @@ contextBridge.exposeInMainWorld('deck', {
   openRelease: () => call('app:openRelease'), // página fixa da versão nova (links.js)
   // rodada 9: baixa a versão que o main achou, confere e pergunta na caixa nativa (progresso vem no estado)
   installUpdate: () => call('app:installUpdate'),
+  checkUpdate: () => call('app:checkUpdate'),
   copyPixCode: () => call('app:copyPixCode'), // Pix copia e cola (texto fixo no main)
   openLives: () => call('app:openLives'), // 1.2.0: janela "Lives" (Twitch/Kick por conta de jogo)
   setGameMode: (on) => call('app:gameMode', { on: on === true }), // 1.3.0: 🎮 Modo jogo

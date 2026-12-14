@@ -212,33 +212,30 @@ function renderAccountItem(acc) {
     el('button', {
       type: 'button',
       class: 'icon',
-      'data-key': `${acc.id}:edit`,
-      title: 'Editar conta',
-      'aria-label': `Editar ${acc.name}`,
-      onclick: () => openAccountDialog(acc.id),
-    }, '✎'),
-    el('button', {
-      type: 'button',
-      class: 'icon',
       'data-key': `${acc.id}:power`,
       title: acc.running ? 'Desligar' : 'Ligar',
       'aria-label': `${acc.running ? 'Desligar' : 'Ligar'} ${acc.name}`,
       onclick: () => act(() => deck.updateAccount({ id: acc.id, running: !acc.running })),
     }, acc.running ? '⏻' : '▶'),
-    el('button', {
-      type: 'button',
-      class: 'icon',
-      'data-key': `${acc.id}:remove`,
-      title: 'Remover conta (apaga os dados dela)',
-      'aria-label': `Remover ${acc.name}`,
-      onclick: () =>
-        confirmDialog({
-          title: 'Remover conta',
-          text: `Remover "${acc.name}"? Os cookies e dados desta conta serão apagados.`,
-          ok: 'Remover',
-          onConfirm: () => deck.removeAccount(acc.id),
-        }),
-    }, '✕'),
+    moreButton(`${acc.id}:more`, `Opções de ${acc.name}`, () => [
+      { key: `${acc.id}:focus`, label: '🎯 Focar conta', run: () => act(() => deck.focusAccount(acc.id)) },
+      { key: `${acc.id}:toggle`, label: acc.running ? '⏻ Desligar' : '▶ Ligar', run: () => act(() => deck.updateAccount({ id: acc.id, running: !acc.running })) },
+      acc.running ? { key: `${acc.id}:reload`, label: '⟳ Recarregar', run: () => act(() => deck.reloadAccount(acc.id)) } : null,
+      acc.running && hasOptimize() ? { key: `${acc.id}:optimize`, label: '🧹 Otimizar memória', run: () => optimizeOne(acc.id) } : null,
+      { key: `${acc.id}:edit`, label: '✎ Editar conta…', run: () => openAccountDialog(acc.id) },
+      {
+        key: `${acc.id}:remove`,
+        label: '✕ Remover conta…',
+        danger: true,
+        run: () =>
+          confirmDialog({
+            title: 'Remover conta',
+            text: `Remover "${acc.name}"? Os cookies e dados desta conta serão apagados.`,
+            ok: 'Remover',
+            onConfirm: () => deck.removeAccount(acc.id),
+          }),
+      },
+    ]),
   );
   paintAccountRam(li, acc);
   return li;
@@ -257,11 +254,101 @@ function paintAccountRam(li, acc) {
   setAttr(ram, 'title', usageDescription(m));
 }
 
+// ---- menu "⋯" de grupos e contas (1.3.0): substitui os botões soltos; o menu nativo do botão direito continua
+const GROUP_COLORS = ['#a66bff', '#9dff3a', '#2ec4c4', '#ff9a3c', '#ff6bd5', '#4f8cff', '#f5d742'];
+/** Cor estável de um grupo, pela posição dele na lista (só visual; nada é salvo). */
+function groupColor(id) {
+  const i = (cfg().groups ?? []).findIndex((g) => g.id === id);
+  return GROUP_COLORS[(i < 0 ? 0 : i) % GROUP_COLORS.length];
+}
+
+let openMenu = null; // { pop, btn }
+function closeMenu(focusBack = true) {
+  if (!openMenu) return;
+  const { pop, btn } = openMenu;
+  openMenu = null;
+  pop.remove();
+  btn.setAttribute('aria-expanded', 'false');
+  if (focusBack && btn.isConnected) btn.focus();
+}
+function moreButton(key, label, items) {
+  const btn = el('button', {
+    type: 'button',
+    class: 'icon more',
+    'data-key': key,
+    title: 'Mais opções',
+    'aria-label': label,
+    'aria-haspopup': 'menu',
+    'aria-expanded': 'false',
+    onclick: (e) => {
+      e.stopPropagation();
+      if (openMenu?.btn === btn) closeMenu();
+      else openMenuFor(btn, items().filter(Boolean));
+    },
+    onkeydown: (e) => {
+      if (e.key !== 'ArrowDown') return;
+      e.preventDefault();
+      if (openMenu?.btn !== btn) openMenuFor(btn, items().filter(Boolean));
+    },
+  }, '⋯');
+  return btn;
+}
+function openMenuFor(btn, items) {
+  closeMenu(false);
+  const pop = el('div', { class: 'menu-pop', role: 'menu', 'aria-label': btn.getAttribute('aria-label') },
+    ...items.map((it) => el('button', {
+      type: 'button',
+      role: 'menuitem',
+      tabindex: '-1',
+      class: it.danger ? 'danger' : '',
+      'data-key': it.key,
+      onclick: () => {
+        closeMenu(false);
+        it.run();
+      },
+    }, it.label)));
+  document.body.append(pop);
+  // o menu fica dentro da barra lateral (as páginas dos jogos ficam por cima do resto da janela)
+  const side = btn.closest('.sidebar')?.getBoundingClientRect() ?? document.body.getBoundingClientRect();
+  const r = btn.getBoundingClientRect();
+  const w = pop.offsetWidth;
+  const h = pop.offsetHeight;
+  pop.style.left = `${Math.max(side.left + 4, Math.min(r.right - w, side.right - w - 4))}px`;
+  pop.style.top = `${r.bottom + 4 + h > window.innerHeight - 4 ? Math.max(4, r.top - h - 4) : r.bottom + 4}px`;
+  btn.setAttribute('aria-expanded', 'true');
+  openMenu = { pop, btn };
+  const entries = () => [...pop.querySelectorAll('[role=menuitem]')];
+  pop.addEventListener('keydown', (e) => {
+    const list = entries();
+    const i = list.indexOf(document.activeElement);
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      list[(i + (e.key === 'ArrowDown' ? 1 : -1) + list.length) % list.length]?.focus();
+    } else if (e.key === 'Home' || e.key === 'End') {
+      e.preventDefault();
+      list[e.key === 'Home' ? 0 : list.length - 1]?.focus();
+    } else if (e.key === 'Escape') {
+      e.preventDefault();
+      closeMenu();
+    } else if (e.key === 'Tab') closeMenu(false);
+  });
+  entries()[0]?.focus();
+}
+document.addEventListener('mousedown', (e) => {
+  if (openMenu && !openMenu.pop.contains(e.target) && !openMenu.btn.contains(e.target)) closeMenu(false);
+});
+window.addEventListener('blur', () => closeMenu(false));
+window.addEventListener('resize', () => closeMenu(false));
+
 function renderSection(section, showHeader, viewGroup) {
   const isLoose = section.id === null;
   const collapsed = isLoose ? looseCollapsed : section.collapsed;
   const listId = `list-${isLoose ? 'loose' : section.id}`;
-  const box = el('section', { class: 'group', 'data-group-id': isLoose ? '' : section.id });
+  const box = el('section', {
+    class: `group ${isLoose ? 'loose' : ''} ${showHeader ? 'boxed' : ''}`,
+    'data-group-id': isLoose ? '' : section.id,
+    style: `--gc: ${isLoose ? 'var(--muted)' : groupColor(section.id)}`,
+  });
 
   if (showHeader) {
     const head = el(
@@ -317,28 +404,32 @@ function renderSection(section, showHeader, viewGroup) {
           el('span', { class: 'label' }, section.name),
           el('small', {}, ` ${section.accounts.length}`),
         ),
-      isLoose ? null : el('button', {
-        type: 'button',
-        class: 'icon',
-        'data-key': `g:${section.id}:rename`,
-        title: 'Renomear grupo',
-        'aria-label': `Renomear grupo ${section.name}`,
-        onclick: () => openGroupDialog(section.id),
-      }, '✎'),
-      isLoose ? null : el('button', {
-        type: 'button',
-        class: 'icon',
-        'data-key': `g:${section.id}:remove`,
-        title: 'Remover grupo',
-        'aria-label': `Remover grupo ${section.name}`,
-        onclick: () =>
-          confirmDialog({
-            title: 'Remover grupo',
-            text: `Remover o grupo "${section.name}"? As contas dele continuam no deck, em "Sem grupo".`,
-            ok: 'Remover grupo',
-            onConfirm: () => deck.removeGroup(section.id),
-          }),
-      }, '✕'),
+      isLoose ? null : moreButton(`g:${section.id}:more`, `Opções do grupo ${section.name}`, () => [
+        {
+          key: `g:${section.id}:view`,
+          label: viewGroup === section.id ? '▦ Mostrar todas as contas' : '▦ Mostrar só este grupo',
+          run: () => act(() => deck.setViewGroup(viewGroup === section.id ? null : section.id)),
+        },
+        section.accounts.some((a) => !a.running)
+          ? { key: `g:${section.id}:on`, label: '▶ Ligar as contas do grupo', run: () => act(async () => { for (const a of section.accounts) if (!a.running) await deck.updateAccount({ id: a.id, running: true }); }) }
+          : null,
+        section.accounts.some((a) => a.running)
+          ? { key: `g:${section.id}:off`, label: '⏻ Desligar as contas do grupo', run: () => act(async () => { for (const a of section.accounts) if (a.running) await deck.updateAccount({ id: a.id, running: false }); }) }
+          : null,
+        { key: `g:${section.id}:rename`, label: '✎ Renomear grupo…', run: () => openGroupDialog(section.id) },
+        {
+          key: `g:${section.id}:remove`,
+          label: '✕ Remover grupo…',
+          danger: true,
+          run: () =>
+            confirmDialog({
+              title: 'Remover grupo',
+              text: `Remover o grupo "${section.name}"? As contas dele continuam no deck, em "Sem grupo".`,
+              ok: 'Remover grupo',
+              onConfirm: () => deck.removeGroup(section.id),
+            }),
+        },
+      ]),
     );
     box.append(head);
   }
@@ -1655,6 +1746,24 @@ $('#btn-copy-pix').addEventListener('click', async () => {
 $('#btn-feedback').addEventListener('click', () => window.deck.openFeedback().catch(() => {}));
 $('#btn-update').addEventListener('click', () => window.deck.openRelease().catch(() => {}));
 $('#btn-update-now').addEventListener('click', () => window.deck.installUpdate().catch(() => {}));
+$('#btn-check-update').addEventListener('click', async () => {
+  const btn = $('#btn-check-update');
+  const out = $('#check-update-status');
+  btn.disabled = true;
+  setText(out, 'Consultando o GitHub…');
+  try {
+    const r = await window.deck.checkUpdate();
+    if (r.available) {
+      updateDismissed = null; // mostra o aviso do topo de novo
+      paintUpdate();
+      setText(out, `Versão ${r.available} disponível! Use "Atualizar agora" no aviso do topo.`);
+    } else setText(out, `Você já tem a versão mais nova (${r.current}).`);
+  } catch (err) {
+    setText(out, `Não deu para verificar: ${errorText(err)}.`);
+  } finally {
+    btn.disabled = false;
+  }
+});
 $('#btn-update-later').addEventListener('click', () => {
   updateDismissed = state.appUpdate?.available ?? null;
   paintUpdate();

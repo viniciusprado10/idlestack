@@ -226,6 +226,7 @@
         <fieldset class="settings-group">
           <legend>Versão do IdleStack</legend>
           <label class="check"><input type="checkbox" name="appUpdates" id="settings-app-updates" /> Avisar quando houver versão nova do IdleStack (consulta 1× por dia)</label>
+          <div class="row"><button type="button" id="btn-check-update">🔄 Verificar atualizações agora</button> <span id="check-update-status" class="hint" role="status" aria-live="polite"></span></div>
           <p class="hint">Um pedido sem cookies a api.github.com (página pública de versões do IdleStack), nunca com o IdleStack pausado. Só avisa: o download (do GitHub, conferido pelo SHA-256) só acontece se você clicar em "Atualizar agora", e a instalação só depois de você confirmar.</p>
         </fieldset>
         <fieldset class="settings-group">

@@ -37,6 +37,17 @@ estacionamento fora da tela) e deixavam outro jogo pesado mais lento (CPU e plac
 **Pendente**: medir com um jogo real e com GPU (contador da placa de vídeo do Windows) num PC com outro jogo aberto;
 GPU process compartilhado do Electron não tem a prioridade alterada (afetaria a UI); release 1.3.0.
 
+## Versão 1.3.0 — visual novo e "Verificar atualizações"
+
+- Ícone novo: pilha de placas em diagonal (roxo, verde-lima, fundo quase preto), gerado por `src/main/icon.js` para app, instalador, bandeja e site.
+- Paleta preto/roxo/verde-lima com detalhes brancos no app, na janela Lives e no site.
+- Barra lateral: grupos em caixas com a cor do grupo, contas em linhas compactas com estado colorido, botão "⋯" em
+  grupos e contas (focar, ligar/desligar, recarregar, otimizar, editar, remover; no grupo: mostrar só ele, ligar/desligar
+  as contas, renomear, remover), com teclado (setas, Home/End, Esc). O menu do botão direito continua.
+- Configurações: botão "🔄 Verificar atualizações agora" (consulta na hora, no máximo 1×/10 s, nunca pausado).
+- Referências a IdleX que ficam por compatibilidade: cópia IdleX-Setup.exe na release (1.0.x), migração da pasta
+  antiga, limpeza do item antigo de iniciar com o Windows e o filtro do user-agent.
+
 ## Versão 1.2.1 — 2026-12-12 (Otimizar de verdade)
 
 - O botão 🧹 de cada conta e o "Otimizar todas" passam a reiniciar a conta num processo novo (modo completo), que

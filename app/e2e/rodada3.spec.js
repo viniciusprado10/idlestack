@@ -714,6 +714,7 @@ test('diálogo: limite inválido mostra erro e não salva; vazio = sem limite; c
   const mem = win.locator('#account-mem');
   const err = win.locator('#mem-error');
   const dlg = win.locator('#dlg-account');
+  await win.click(`[data-key="${acc.id}:more"]`);
   await win.click(`[data-key="${acc.id}:edit"]`);
   await expect(dlg).toHaveAttribute('open', '');
   await expect(mem).toHaveValue('');
@@ -742,6 +743,7 @@ test('diálogo: limite inválido mostra erro e não salva; vazio = sem limite; c
   await expect.poll(async () => (await lastMetrics(win))?.accounts?.[acc.id]?.limitMB, { timeout: 10_000 }).toBe(1024);
 
   // vazio: sem limite
+  await win.click(`[data-key="${acc.id}:more"]`);
   await win.click(`[data-key="${acc.id}:edit"]`);
   await expect(mem).toHaveValue('1024');
   await mem.fill('');
