@@ -1,5 +1,23 @@
 # Progresso — quadro do agente mestre
 
+## Versão 1.3.2 — 2026-12-14 (registro de eventos por conta)
+
+**Problema**: o Evolution Idle World desconecta e volta para a tela de login sem dar para saber a causa (o token do
+jogo fica no localStorage, então um reinício sozinho não deveria deslogar). Não havia nenhum registro.
+
+**Feito**
+1. `src/main/eventlog.js`: `EventLog` em memória (300 por conta, 200 gerais) + `userData/eventos.log` (JSONL, gira
+   acima de 1 MB para `.1`, recarregado ao abrir), repetições em até 2 s agrupadas (×N), `safeUrl` sem consulta,
+   fragmento e usuário/senha, `formatEvents` para copiar.
+2. `accounts.js` (`onEvent`): ligada, desligada, carregou (com HTTP ≥ 400), rota (SPA, só se o caminho muda),
+   falha ao carregar, caiu (motivo/código), desistiu, travou/voltou, recarregar, reiniciada, e conexões WebSocket
+   da página da conta (`webRequest.onCompleted`/`onErrorOccurred`, só observam; filtradas pelo `webContentsId`).
+3. `main.js`: otimização (leve/reinício, manual/automática, MB antes→depois), dados limpos, Modo jogo e Pausar tudo
+   (pela mudança de estado), `powerMonitor` (suspensão, bloqueio de tela), app aberto/fechado.
+4. UI: "📜 Registro de eventos" no ⋯ da conta; diálogo com lista colorida (quedas em vermelho, recargas em
+   laranja, conexões em verde, gerais em roxo), filtro "só desta conta", Atualizar, Copiar tudo, Abrir pasta.
+5. Testes: `test/eventlog.test.js` e `e2e/registro-eventos.spec.js` (servidor WebSocket que derruba a conexão).
+
 ## Versão 1.3.1 — 2026-12-14 (link de live no jogo → Lives da conta)
 
 **Problema**: clicar numa live da Twitch/Kick dentro de um jogo não fazia nada (popup para outro site é negado);

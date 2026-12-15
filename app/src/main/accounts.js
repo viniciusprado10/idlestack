@@ -4,6 +4,7 @@ import { accountPartition, configureSession, hardenAccountContents, originInfo, 
 import { fitZoom } from '../shared/layout.js';
 import { effectiveMuted } from './behavior.js';
 import { watchLive } from './live.js';
+import { safeUrl } from './eventlog.js';
 
 export const RETRY_MS = [5_000, 15_000, 30_000, 60_000];
 const CRASH_WINDOW_MS = 10 * 60_000;
@@ -35,9 +36,10 @@ export class AccountManager {
    * getConfig(): config atual (para o som efetivo);
    * onContents(wc, id): chamado uma vez por webContents de conta criado (atalhos, foco, menu).
    */
-  constructor({ win, onChange, getConfig, onContents, prepare, createParkWindow, live = {}, beforeClose = null, isCycling = null, onLiveLink = null }) {
+  constructor({ win, onChange, getConfig, onContents, prepare, createParkWindow, live = {}, beforeClose = null, isCycling = null, onLiveLink = null, onEvent = null }) {
     this.win = win;
     this.onChange = onChange;
+    this.onEvent = onEvent; // 1.3.2: registro de eventos por conta (eventlog.js)
     this.onLiveLink = onLiveLink; // 1.3.1: link de live clicado no jogo → janela Lives desta conta
     this.getConfig = getConfig ?? (() => null);
     this.onContents = onContents;
@@ -121,9 +123,36 @@ export class AccountManager {
         onDownloadBlocked: (name) => this.noteDownloadBlocked(id, name), // rodada 8 (achado 8)
       });
       useGoogleLoginUserAgent(ses);
+      this.watchConnections(id, ses);
       this.configured.add(partition);
     }
     return ses;
+  }
+
+  /** Registra um evento da conta (falha no registro nunca atrapalha a conta). */
+  ev(id, type, detail = '') {
+    try {
+      this.onEvent?.(id, type, detail);
+    } catch {}
+  }
+
+  /**
+   * 1.3.2: conexões WebSocket que a PÁGINA DO JOGO abre (as lives da mesma partição ficam de fora pelo
+   * webContentsId). Um jogo que reabre a conexão é um jogo que perdeu a anterior: é o sinal da desconexão.
+   * Só observa (onCompleted/onErrorOccurred não bloqueiam nada); guarda o endereço sem consulta.
+   */
+  watchConnections(id, ses) {
+    const filter = { urls: ['ws://*/*', 'wss://*/*'] };
+    const mine = (details) => {
+      const wc = this.runtimes.get(id)?.view.webContents;
+      return wc && !wc.isDestroyed() && details.webContentsId === wc.id;
+    };
+    ses.webRequest?.onCompleted?.(filter, (details) => {
+      if (mine(details)) this.ev(id, 'conexao', `${safeUrl(details.url)}${details.statusCode && details.statusCode !== 101 ? ` (HTTP ${details.statusCode})` : ''}`);
+    });
+    ses.webRequest?.onErrorOccurred?.(filter, (details) => {
+      if (mine(details)) this.ev(id, 'conexao-erro', `${safeUrl(details.url)} — ${details.error}`);
+    });
   }
 
   isRunning(id) {
@@ -157,6 +186,7 @@ export class AccountManager {
       visible: false,
     };
     this.runtimes.set(acc.id, rt);
+    this.ev(acc.id, 'ligada', safeUrl(url));
     if (acc.kind === 'live') {
       // a URL do canal é montada aqui no main (https://kick.com/<canal>), nunca vem da UI
       rt.live = watchLive({
@@ -198,6 +228,7 @@ export class AccountManager {
   stop(id) {
     const rt = this.runtimes.get(id);
     if (!rt) return Promise.resolve();
+    this.ev(id, 'desligada');
     const gone = this.teardown(rt);
     this.changed();
     return gone;
@@ -256,6 +287,7 @@ export class AccountManager {
     }
     const focusedBefore = hadFocus ? null : webContents.getFocusedWebContents();
     const url = rt.live ? undefined : recreateUrl(current, rt.acc.url); // live: recomeça pela lista de canais
+    this.ev(id, 'reiniciada');
     this.extras.set(id, { ...this.extras.get(id), restarting: true });
     this.changed();
     try {
@@ -407,6 +439,7 @@ export class AccountManager {
     const rt = this.runtimes.get(id);
     if (!rt) return;
     rt.attempt = 0;
+    this.ev(id, 'recarregar');
     rt.view.webContents.reload();
   }
 
@@ -638,9 +671,20 @@ export class AccountManager {
       rt.origin = next;
       this.changed();
     };
-    wc.on('did-navigate', (_e, url) => setOrigin(url));
+    const id = rt.acc.id;
+    const pathOf = (url) => safeUrl(url);
+    wc.on('did-navigate', (_e, url, code) => {
+      setOrigin(url);
+      rt.lastPath = pathOf(url);
+      this.ev(id, 'carregou', `${rt.lastPath}${code >= 400 ? ` (HTTP ${code})` : ''}`);
+    });
     wc.on('did-navigate-in-page', (_e, url, isMainFrame) => {
-      if (isMainFrame) setOrigin(url);
+      if (!isMainFrame) return;
+      setOrigin(url);
+      const p = pathOf(url);
+      if (p === rt.lastPath) return; // só #fragmento ou ?consulta mudou
+      rt.lastPath = p;
+      this.ev(id, 'rota', p);
     });
     wc.on('input-event', (_e, input) => {
       if (USER_GESTURES.has(input?.type)) rt.lastInputAt = Date.now();
@@ -674,6 +718,7 @@ export class AccountManager {
     wc.on('did-fail-load', (_e, code, desc, _url, isMainFrame) => {
       if (!isMainFrame || code === ERR_ABORTED) return;
       rt.failedSeq = rt.loadSeq;
+      this.ev(id, 'falha-carregar', `${desc} (${code})`);
       const delay = retryDelay(rt.attempt++);
       this.setStatus(rt, 'offline', `${desc} — nova tentativa em ${delay / 1000}s`);
       this.later(rt, delay, () => wc.loadURL(rt.live ? rt.live.homeUrl() : rt.acc.url).catch(() => {}));
@@ -681,7 +726,9 @@ export class AccountManager {
     wc.on('render-process-gone', (_e, details) => {
       if (details.reason === 'clean-exit') return;
       rt.crashes.push(Date.now());
+      this.ev(id, 'caiu', `${details.reason}${details.exitCode ? ` (código ${details.exitCode})` : ''}`);
       if (shouldGiveUp(rt.crashes)) {
+        this.ev(id, 'desistiu');
         this.setStatus(rt, 'gave-up', 'caiu muitas vezes; recarregue manualmente');
         return;
       }
@@ -692,6 +739,7 @@ export class AccountManager {
     wc.on('unresponsive', () => {
       // Modo jogo: a página congelada de propósito não responde à entrada até o ciclo "rodando" — não é travamento
       if (this.isCycling?.(rt.acc.id)) return;
+      if (rt.status !== 'frozen') this.ev(id, 'travou');
       this.setStatus(rt, 'frozen');
       frozenTimer ??= this.later(rt, FROZEN_MS, () => {
         frozenTimer = null;
@@ -704,6 +752,7 @@ export class AccountManager {
         rt.timers.delete(frozenTimer);
         frozenTimer = null;
       }
+      if (rt.status === 'frozen') this.ev(id, 'voltou');
       this.setStatus(rt, 'ok');
     });
   }

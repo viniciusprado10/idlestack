@@ -153,6 +153,24 @@
       </form>
     </dialog>
 
+    <dialog id="dlg-events" class="wide" aria-labelledby="events-title">
+      <form method="dialog">
+        <h2 id="events-title">📜 Registro de eventos</h2>
+        <p class="hint">Recargas, reinícios, quedas, conexões do jogo com o servidor, Modo jogo, pausa e suspensão do
+          Windows, com a hora. Fica só neste computador. Para descobrir por que uma conta desconecta, veja o que
+          aconteceu logo antes da queda.</p>
+        <label class="check"><input type="checkbox" id="events-only-account" /> Só os eventos desta conta (sem os gerais)</label>
+        <div class="events-box" id="events-box" tabindex="0" aria-label="Eventos, do mais recente para o mais antigo"></div>
+        <p class="hint" id="events-status" role="status" aria-live="polite"></p>
+        <div class="actions">
+          <button type="button" id="btn-events-folder">Abrir pasta do arquivo</button>
+          <button type="button" id="btn-events-refresh">Atualizar</button>
+          <button type="button" id="btn-events-copy">Copiar tudo</button>
+          <button type="submit" class="primary">Fechar</button>
+        </div>
+      </form>
+    </dialog>
+
     <dialog id="dlg-confirm" aria-labelledby="confirm-title" aria-describedby="confirm-text">
       <form method="dialog" id="form-confirm">
         <h2 id="confirm-title">Confirmar</h2>

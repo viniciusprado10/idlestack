@@ -208,6 +208,17 @@ fecha as lives; acima de 1,5 GB uma live é recarregada (no máximo 1× a cada 1
   janela de Lives, "Trazer os canais de …" copia os canais delas para a Kick de uma conta de jogo; depois, se quiser,
   remova a conta antiga.
 
+## Registro de eventos (por que meu jogo desconectou?)
+
+No **⋯** de cada conta, **📜 Registro de eventos** mostra, com a hora: conta ligada/desligada, páginas carregadas,
+recargas (suas e do próprio jogo), reinícios e otimizações (manual ou pelo limite de RAM), quedas e travamentos,
+cada vez que o **jogo abre a conexão com o servidor** (uma reconexão = a anterior caiu) e eventos gerais: 🎮 Modo
+jogo ligado/desligado, Pausar tudo, PC suspenso/bloqueado e o IdleStack aberto/fechado. Para achar a causa de uma
+desconexão, veja o que aconteceu logo antes. **Copiar tudo** leva o texto para colar numa conversa.
+
+Fica só no seu computador (`eventos.log` na pasta de dados do IdleStack, até ~1 MB), nunca é enviado, e os
+endereços são guardados sem a parte depois do `?` (onde os sites costumam pôr tokens).
+
 ## Avisos no celular (ntfy)
 
 O IdleStack pode mandar para o celular os mesmos avisos do Windows (conta caiu, travou, ficou sem conexão, parou de

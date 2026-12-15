@@ -1,4 +1,5 @@
-import { app, BaseWindow, BrowserWindow, Menu, Notification, Tray, clipboard, dialog, ipcMain, nativeImage, net, powerSaveBlocker, screen, session, shell } from 'electron';
+import { app, BaseWindow, BrowserWindow, Menu, Notification, Tray, clipboard, dialog, ipcMain, nativeImage, net, powerMonitor, powerSaveBlocker, screen, session, shell } from 'electron';
+import { EVENT_LABEL, EventLog, formatEvents } from './eventlog.js';
 import { FEEDBACK_URL, PIX_CHAVE, PIX_COPIA_E_COLA, RELEASES_URL } from './links.js';
 import { AppUpdateChecker } from './app-update.js';
 import { AppInstaller, spawnInstaller, updateSources } from './app-download.js';
@@ -201,7 +202,24 @@ function requireNotPaused() {
   if (isPaused()) throw new IpcError(PAUSED_ERROR);
 }
 
+// ---- registro de eventos (1.3.2) ----
+let eventLog = null;
+const logEvent = (id, type, detail = '') => eventLog?.add(id, type, detail);
+let lastLogged = { paused: null, gameMode: null };
+
+/** Mudanças gerais (Modo jogo, Pausar tudo) entram no registro de toda conta. */
+function logGlobalChanges() {
+  if (!eventLog) return;
+  const paused = isPaused();
+  if (lastLogged.paused !== null && paused !== lastLogged.paused) logEvent(null, 'pausa', paused ? 'pausado' : 'retomado');
+  lastLogged.paused = paused;
+  const gm = gameMode ? (gameMode.on ? `ligado (${gameMode.by === 'auto' ? 'sozinho, ao minimizar' : 'por você'})` : 'desligado') : null;
+  if (gm && lastLogged.gameMode !== null && gm !== lastLogged.gameMode) logEvent(null, 'modo-jogo', gm);
+  if (gm) lastLogged.gameMode = gm;
+}
+
 function pushState() {
+  logGlobalChanges();
   if (win && !win.isDestroyed()) win.webContents.send('state', state());
   pushLivesState();
   syncBackground();
@@ -857,6 +875,7 @@ const handlers = {
       d.pendingDeletes.push(id); // a pasta da partição é apagada no próximo início
     });
     accounts.forget(id);
+    eventLog?.forget(id);
     lives?.include(id);
     lives?.forget(id);
     auto?.forget(id);
@@ -1025,6 +1044,20 @@ const handlers = {
     return true;
   },
   // 1.3.0: "Verificar agora" nas Configurações (consulta na hora; o aviso do topo aparece se houver versão nova)
+  // 1.3.2: registro de eventos (só leitura; o arquivo fica em userData e nada é enviado)
+  'events:list': ({ id }) => {
+    findAccount(id);
+    return (eventLog?.list(id) ?? []).map((e) => ({ ...e, label: EVENT_LABEL[e.type] ?? e.type }));
+  },
+  'events:copy': ({ id }) => {
+    const acc = findAccount(id);
+    clipboard.writeText(formatEvents(eventLog?.list(id) ?? [], `Registro de eventos — ${acc.name} (IdleStack ${app.getVersion()})`));
+    return true;
+  },
+  'events:openFolder': () => {
+    if (eventLog?.file) shell.showItemInFolder(eventLog.file);
+    return true;
+  },
   'app:checkUpdate': async () => {
     requireNotPaused();
     try {
@@ -1251,6 +1284,7 @@ async function confirmClearData(id) {
     detail: 'Isso apaga login e progresso local desta conta (cookies, armazenamento e cache). Não dá para desfazer.',
   });
   if (response !== 1 || !store.data.accounts.some((a) => a.id === id)) return false;
+  logEvent(id, 'dados-limpos');
   await accounts.clearData(id); // sai da página, limpa e volta para a URL da conta
   return true;
 }
@@ -1413,6 +1447,17 @@ function purgeRemovedPartitions() {
 app.whenReady().then(() => {
   // Sem menu padrão do Electron: tira atalhos como Ctrl+Shift+I (ferramentas de desenvolvedor) e Ctrl+R da UI.
   Menu.setApplicationMenu(null);
+  // 1.3.2: registro de eventos só neste computador (userData/eventos.log)
+  eventLog = new EventLog({ dir: app.getPath('userData') });
+  logEvent(null, 'app', `aberto (versão ${app.getVersion()})`);
+  for (const [ev, text] of [
+    ['suspend', 'PC entrou em suspensão'],
+    ['resume', 'PC saiu da suspensão'],
+    ['lock-screen', 'tela bloqueada'],
+    ['unlock-screen', 'tela desbloqueada'],
+  ]) {
+    powerMonitor.on(ev, () => logEvent(null, 'sistema', text));
+  }
   // S5: os jogos veem um Chrome comum, sem "IdleStack/x" nem "Electron/x".
   app.userAgentFallback = cleanUserAgent(app.userAgentFallback);
   configureSession(session.defaultSession);
@@ -1439,6 +1484,7 @@ app.whenReady().then(() => {
     beforeClose: (id) => gameMode?.wake(id) ?? null, // 1.3.0: página congelada volta a rodar antes de fechar
     isCycling: (id) => gameMode?.cycling(id) === true,
     onLiveLink: onGameLiveLink, // 1.3.1: live clicada no jogo vai para a janela Lives da conta
+    onEvent: logEvent, // 1.3.2: registro de eventos por conta
   });
   if (START_HIDDEN) accounts.park(); // as contas já nascem estacionadas
   lives = new LiveManager({
@@ -1626,6 +1672,8 @@ function startResources() {
     recreate: (id) => accounts.recreate(id),
     measure: (id) => monitor.measure(id),
     onResult: (id, record) => {
+      const mb = (n) => (typeof n === 'number' ? `${Math.round(n)} MB` : '?');
+      logEvent(id, 'otimizada', `${record.mode === 'full' ? 'reinício' : 'leve'} ${record.reason === 'manual' ? 'por você' : 'automática (limite de RAM)'}: ${mb(record.beforeMB)} → ${mb(record.afterMB)}`);
       accounts.setOptimization(id, record);
       if (record.reason === 'manual') auto.recordManual(id, record.mode, record.at);
     },
@@ -1688,6 +1736,7 @@ app.on('before-quit', (event) => {
     });
 });
 app.on('will-quit', () => {
+  logEvent(null, 'app', 'fechado');
   if (tray && !tray.isDestroyed()) tray.destroy();
   tray = null;
 });

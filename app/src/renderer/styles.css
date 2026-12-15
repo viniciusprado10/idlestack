@@ -288,3 +288,14 @@ dialog fieldset.settings-group { border-top: 1px solid var(--line, #2a2f3a); pad
 .account .name small.st-ok { color: var(--lime); }
 .account .name small.st-crashed, .account .name small.st-gave-up, .account .name small.st-offline { color: var(--bad); }
 .account .name small.st-frozen, .account .name small.st-loading { color: var(--warn); }
+
+/* 1.3.2: registro de eventos */
+.events-box { max-height: 52vh; overflow-y: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); padding: 4px 0; font-size: 12px; }
+.ev-row { display: grid; grid-template-columns: 112px 250px 1fr; gap: 10px; padding: 3px 10px; align-items: baseline; }
+.ev-row:nth-child(even) { background: var(--panel); }
+.ev-row time { color: var(--muted); font-variant-numeric: tabular-nums; }
+.ev-row span { color: var(--muted); overflow-wrap: anywhere; }
+.ev-row.ev-global b { color: var(--accent-2); font-weight: 500; }
+.ev-row.ev-warn b { color: var(--warn); }
+.ev-row.ev-caiu b, .ev-row.ev-desistiu b, .ev-row.ev-conexao-erro b { color: var(--bad); }
+.ev-row.ev-conexao b { color: var(--ok); font-weight: 500; }

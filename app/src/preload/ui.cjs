@@ -38,6 +38,9 @@ contextBridge.exposeInMainWorld('deck', {
   updateSettings: (patch) => call('settings:update', patch),
   // rodada 6: confirmação nativa no main → { cleared: boolean }
   clearAccountData: (id) => call('accounts:clearData', { id }),
+  listEvents: (id) => call('events:list', { id }),
+  copyEvents: (id) => call('events:copy', { id }),
+  openEventsFolder: () => call('events:openFolder'),
   // backup sem credenciais; o main abre os diálogos de arquivo (a UI nunca manda caminho)
   // export → { saved: boolean }; import → { imported: boolean, accounts?, groups?, missing? }
   exportSettings: () => call('settings:export'),

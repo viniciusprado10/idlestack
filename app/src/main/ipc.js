@@ -168,6 +168,10 @@ export const VALIDATORS = {
   'accounts:focus': (p) => ({ id: id(obj(p)) }),
   // rodada 6 (B8): "Limpar dados desta conta…" do diálogo de editar; o main pede confirmação nativa
   'accounts:clearData': (p) => ({ id: id(obj(p)) }),
+  // 1.3.2: registro de eventos da conta (ler, copiar, abrir a pasta do arquivo)
+  'events:list': (p) => ({ id: id(obj(p)) }),
+  'events:copy': (p) => ({ id: id(obj(p)) }),
+  'events:openFolder': (p) => noPayload(p),
   'layout:mode': (p) => {
     obj(p);
     if (!LAYOUTS.includes(p.layout)) fail('layout inválido');

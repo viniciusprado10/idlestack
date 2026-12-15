@@ -129,3 +129,10 @@ modo "Leve" (shared texture), clique automático do bônus da Twitch/Kick (termo
 - [x] Janela Lives abre na conta, na aba da plataforma e na live, com aviso (adicionada/religada/já estava/limite)
 - [ ] Conferir com os links reais dos jogos
 - [x] Release 1.3.1
+
+## Versão 1.3.2 — Registro de eventos por conta
+
+- [x] Registro local (arquivo rotativo) de recargas, reinícios, otimizações, quedas, conexões do jogo, Modo jogo, pausa e Windows
+- [x] Tela no ⋯ da conta, com filtro, "Copiar tudo" e "Abrir pasta do arquivo"
+- [ ] Usar o registro para achar a causa das quedas do Evolution Idle World
+- [x] Release 1.3.2

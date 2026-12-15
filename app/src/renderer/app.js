@@ -222,6 +222,7 @@ function renderAccountItem(acc) {
       { key: `${acc.id}:toggle`, label: acc.running ? '⏻ Desligar' : '▶ Ligar', run: () => act(() => deck.updateAccount({ id: acc.id, running: !acc.running })) },
       acc.running ? { key: `${acc.id}:reload`, label: '⟳ Recarregar', run: () => act(() => deck.reloadAccount(acc.id)) } : null,
       acc.running && hasOptimize() ? { key: `${acc.id}:optimize`, label: '🧹 Otimizar memória', run: () => optimizeOne(acc.id) } : null,
+      { key: `${acc.id}:events`, label: '📜 Registro de eventos', run: () => openEventsDialog(acc.id) },
       { key: `${acc.id}:edit`, label: '✎ Editar conta…', run: () => openAccountDialog(acc.id) },
       {
         key: `${acc.id}:remove`,
@@ -940,6 +941,58 @@ for (const dlg of document.querySelectorAll('dialog')) {
   });
   for (const b of dlg.querySelectorAll('.js-cancel')) b.addEventListener('click', () => dlg.close());
 }
+
+// ---------------------------------------------------------------- registro de eventos (1.3.2)
+
+let eventsAccountId = null;
+const evTime = (at) => {
+  const d = new Date(at);
+  const p = (n) => String(n).padStart(2, '0');
+  return `${p(d.getDate())}/${p(d.getMonth() + 1)} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+};
+/** Tipos que costumam explicar uma desconexão: destacados na lista. */
+const EV_WARN = new Set(['caiu', 'desistiu', 'travou', 'falha-carregar', 'conexao-erro', 'reiniciada', 'recarregar', 'dados-limpos']);
+
+async function paintEvents() {
+  const box = $('#events-box');
+  const status = $('#events-status');
+  try {
+    let list = await deck.listEvents(eventsAccountId);
+    if ($('#events-only-account').checked) list = list.filter((e) => e.id !== null);
+    box.replaceChildren(
+      ...list.map((e) =>
+        el(
+          'div',
+          { class: `ev-row ev-${e.type}${e.id === null ? ' ev-global' : ''}${EV_WARN.has(e.type) ? ' ev-warn' : ''}` },
+          el('time', {}, evTime(e.at)),
+          el('b', {}, e.label + (e.id === null ? ' · geral' : '')),
+          el('span', {}, `${e.detail}${e.count > 1 ? ` (×${e.count})` : ''}`),
+        ),
+      ),
+    );
+    status.textContent = list.length ? `${list.length} eventos (mais recente no topo).` : 'Nenhum evento registrado ainda.';
+  } catch (err) {
+    showError(status, err);
+  }
+}
+
+function openEventsDialog(id) {
+  eventsAccountId = id;
+  const acc = state.config.accounts.find((a) => a.id === id);
+  $('#events-title').textContent = `📜 Registro de eventos — ${acc?.name ?? ''}`;
+  showDialog($('#dlg-events'));
+  paintEvents();
+}
+
+$('#btn-events-refresh').addEventListener('click', paintEvents);
+$('#events-only-account').addEventListener('change', paintEvents);
+$('#btn-events-copy').addEventListener('click', () =>
+  deck.copyEvents(eventsAccountId).then(
+    () => ($('#events-status').textContent = 'Copiado. Cole numa conversa para analisar.'),
+    (err) => showError($('#events-status'), err),
+  ),
+);
+$('#btn-events-folder').addEventListener('click', () => deck.openEventsFolder().catch((err) => showError($('#events-status'), err)));
 
 function showError(box, err) {
   box.textContent = errorText(err);
