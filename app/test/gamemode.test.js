@@ -7,7 +7,10 @@ import {
   GameModeController,
   INPUT_GRACE_MS,
   LOW_PRIORITY,
+  RECONNECT_LIMIT,
+  RECONNECT_WINDOW_MS,
   autoDecision,
+  countReconnect,
   cyclePhase,
   planTarget,
   staggerOffset,
@@ -115,7 +118,7 @@ describe('decisões do ciclo', () => {
     expect(planTarget({ role: 'live' })).toEqual({ freeze: false, noPaint: false, lowPriority: true });
     expect(planTarget({ role: 'normal' })).toEqual({ freeze: false, noPaint: false, lowPriority: false });
     expect(planTarget({ role: 'game' })).toEqual({ freeze: true, noPaint: true, lowPriority: true });
-    for (const k of ['held', 'inUse', 'devtools', 'blocked']) expect(planTarget({ role: 'game', [k]: true }).freeze).toBe(false);
+    for (const k of ['held', 'inUse', 'devtools', 'blocked', 'exempt']) expect(planTarget({ role: 'game', [k]: true }).freeze).toBe(false);
     expect([paintsOff({}), paintsOff({ kind: 'live' }), paintsOff({ alwaysNormal: true })]).toEqual([true, false, false]);
   });
 
@@ -129,7 +132,7 @@ describe('decisões do ciclo', () => {
 });
 
 /** Controlador com relógio, páginas, depurador e prioridade falsos. */
-function setup({ targets: initial, settings = { auto: true, frozenSec: 2, runSec: 1 }, failFreeze = false } = {}) {
+function setup({ targets: initial, settings = { auto: true, frozenSec: 2, runSec: 1 }, failFreeze = false, onExempt } = {}) {
   let now = 1_000_000;
   const log = [];
   const prio = new Map([[11, 0], [12, 0], [13, 0], [14, 0]]);
@@ -175,6 +178,7 @@ function setup({ targets: initial, settings = { auto: true, frozenSec: 2, runSec
     appPids: () => new Set(prio.keys()),
     setNoPaint: (on) => noPaint.push(on),
     reshow: (id) => reshown.push(id),
+    onExempt,
     lifecycle,
     priority: { get: (pid) => prio.get(pid), set: (pid, p) => prio.set(pid, p) },
     now: () => now,
@@ -202,6 +206,77 @@ function setup({ targets: initial, settings = { auto: true, frozenSec: 2, runSec
     pageState: (id) => state.get(pages[id]) ?? 'active',
   };
 }
+
+describe('conexão caindo em ciclo (1.3.3)', () => {
+  it('countReconnect: 4 conexões em 60 s passam do limite; quase simultâneas contam uma vez; antigas saem', () => {
+    expect([RECONNECT_LIMIT, RECONNECT_WINDOW_MS]).toEqual([4, 60_000]);
+    let times = [];
+    const add = (t) => {
+      const r = countReconnect(times, t);
+      times = r.times;
+      return r.trouble;
+    };
+    expect([add(0), add(4000), add(4500), add(9000)]).toEqual([false, false, false, false]); // 4500 colado no 4000
+    expect(times).toEqual([0, 4000, 9000]);
+    expect(add(13000)).toBe(true);
+    times = [];
+    expect([add(0), add(30_000), add(61_000), add(90_000)]).toEqual([false, false, false, false]); // espalhadas: não
+    expect(times).toEqual([61_000, 90_000]); // 30 s ficou na borda da janela de 60 s
+    expect(countReconnect(null, 5).times).toEqual([5]);
+  });
+
+  it('conta que reconecta sem parar no ciclo sai do congelamento (retoma na hora) e continua sem desenhar', async () => {
+    const exempted = [];
+    const t = setup({ onExempt: (id, info) => exempted.push([id, info]) });
+    t.c.enable('manual');
+    for (let i = 0; i < 15; i++) await t.at(100);
+    const id = t.pageState(A) === 'frozen' ? A : B;
+    const other = id === A ? B : A;
+    for (let i = 0; i < RECONNECT_LIMIT - 1; i++) {
+      expect(t.c.noteConnection(id)).toBe(false);
+      await t.at(3000);
+    }
+    expect(t.c.cycling(id)).toBe(true);
+    while (t.pageState(id) !== 'frozen') await t.at(100);
+    expect(t.c.noteConnection(id)).toBe(true);
+    await flush();
+    expect(t.pageState(id)).toBe('active');
+    expect(t.attached.has(t.pages[id])).toBe(false); // depurador solto
+    expect(exempted).toEqual([[id, { count: RECONNECT_LIMIT, seconds: expect.any(Number) }]]);
+    expect(exempted[0][1].seconds).toBeGreaterThanOrEqual(9);
+    expect(t.c.cycling(id)).toBe(false);
+    expect(t.c.noteConnection(id)).toBe(false); // já liberada: não avisa de novo
+    const seen = new Set();
+    for (let i = 0; i < 60; i++) {
+      await t.at(100);
+      expect(t.pageState(id)).toBe('active');
+      seen.add(t.pageState(other));
+    }
+    expect(seen.has('frozen')).toBe(true); // a outra conta continua no ciclo
+    expect(t.noPaint).toEqual([true]); // sem desenhar continua
+    expect(t.prio.get(t.pages[id].pid)).toBe(LOW_PRIORITY); // prioridade baixa continua
+    expect(t.c.info().cycling).toBe(1);
+    expect(t.c.snapshot().exempt).toEqual([id]);
+    // desligar e ligar de novo: a liberação vale até fechar o app
+    await t.c.disable();
+    t.c.enable('manual');
+    for (let i = 0; i < 40; i++) {
+      await t.at(100);
+      expect(t.pageState(id)).toBe('active');
+    }
+    t.c.forget(id); // conta removida
+    expect(t.c.snapshot().exempt).toEqual([]);
+  });
+
+  it('fora do ciclo (modo desligado, conta normal, live) conexões não contam', () => {
+    const t = setup();
+    for (let i = 0; i < 10; i++) expect(t.c.noteConnection(A)).toBe(false);
+    t.c.enable('manual');
+    for (let i = 0; i < 10; i++) expect(t.c.noteConnection(N)).toBe(false);
+    for (let i = 0; i < 10; i++) expect(t.c.noteConnection('live|x')).toBe(false);
+    expect(t.c.snapshot().exempt).toEqual([]);
+  });
+});
 
 describe('GameModeController', () => {
   it('congela e retoma em ciclos desencontrados; a conta normal e a live nunca congelam', async () => {

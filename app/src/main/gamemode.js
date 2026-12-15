@@ -9,6 +9,10 @@
 // 3. Prioridade — os processos das contas e das lives ficam com prioridade "abaixo do normal" no Windows.
 // Lives (janela Lives e contas "Live (Kick)") nunca congelam nem param de desenhar: os pontos dependem do vídeo
 // andando; só a prioridade baixa. Conta marcada "Rodar sempre normal" fica fora de tudo.
+// 1.3.3: jogo cuja conexão com o servidor cai em ciclo (o servidor desiste da página congelada e o jogo reconecta sem
+// parar, até recarregar na tela de login) sai sozinho do congelamento: RECONNECT_LIMIT conexões abertas em
+// RECONNECT_WINDOW_MS enquanto a conta está no ciclo. Continua sem desenhar e com prioridade baixa (não derrubam
+// conexão) até fechar o IdleStack.
 // Lógica pura + controlador com dependências injetadas: testado em test/gamemode.test.js sem Electron.
 import os from 'node:os';
 import { attachLifecycle, detachLifecycle, rescueLifecycle, setLifecycle } from './optimizer.js';
@@ -22,6 +26,20 @@ export const INPUT_GRACE_MS = 10_000; // clique/tecla numa conta: ela roda norma
 export const WAKE_TIMEOUT_MS = 1_000; // retomar uma conta antes de fechá-la: no máximo isso de espera
 export const DETACH_PAUSE_MS = 5_000; // a sessão do depurador caiu (DevTools): espera antes de anexar de novo
 export const LOW_PRIORITY = os.constants.priority.PRIORITY_BELOW_NORMAL;
+export const RECONNECT_LIMIT = 4; // conexões abertas pela página do jogo enquanto congela em ciclo...
+export const RECONNECT_WINDOW_MS = 60_000; // ...dentro desta janela: a conexão está caindo por causa do congelamento
+export const RECONNECT_GAP_MS = 1_000; // conexões quase simultâneas (várias abertas no mesmo carregamento) contam uma vez
+
+/**
+ * Registra uma conexão em `times` (instantes já contados) e diz se passou do limite. Devolve a lista nova
+ * (só os instantes dentro da janela) e `trouble`.
+ */
+export function countReconnect(times, now, { limit = RECONNECT_LIMIT, windowMs = RECONNECT_WINDOW_MS, gapMs = RECONNECT_GAP_MS } = {}) {
+  const recent = (times ?? []).filter((t) => now - t < windowMs && t <= now);
+  if (recent.length && now - recent[recent.length - 1] < gapMs) return { times: recent, trouble: recent.length >= limit };
+  recent.push(now);
+  return { times: recent, trouble: recent.length >= limit };
+}
 
 /** Fase do ciclo: os primeiros `runMs` de cada período rodando, o resto congelada. */
 export function cyclePhase(elapsedMs, offsetMs, frozenMs, runMs) {
@@ -46,12 +64,13 @@ export function targetRole(t) {
 /**
  * O que o Modo jogo faz com cada conta: { freeze (entra no ciclo), noPaint (para de desenhar se não estiver à vista),
  * lowPriority }. Conta de jogo sai do ciclo enquanto a otimização a segura (`held`), logo depois de um clique/tecla
- * (`inUse`), com o DevTools aberto ou logo depois de a sessão do depurador cair (`blocked`).
+ * (`inUse`), com o DevTools aberto ou logo depois de a sessão do depurador cair (`blocked`), e de vez se a conexão
+ * do jogo não aguenta o congelamento (`exempt`, 1.3.3).
  */
-export function planTarget({ role, held = false, inUse = false, devtools = false, blocked = false }) {
+export function planTarget({ role, held = false, inUse = false, devtools = false, blocked = false, exempt = false }) {
   if (role === 'normal') return { freeze: false, noPaint: false, lowPriority: false };
   if (role === 'live') return { freeze: false, noPaint: false, lowPriority: true };
-  return { freeze: !held && !inUse && !devtools && !blocked, noPaint: true, lowPriority: true };
+  return { freeze: !held && !inUse && !devtools && !blocked && !exempt, noPaint: true, lowPriority: true };
 }
 
 /** Liga sozinho ao esconder (se a opção estiver ligada); desliga ao voltar só se foi ligado sozinho. */
@@ -82,6 +101,7 @@ function withTimeout(promise, ms) {
  * - pidsOf(wc): pids dos processos da página (quadro principal e iframes); appPids(): pids vivos do app;
  * - setNoPaint(on): contas estacionadas param/voltam a desenhar; reshow(id): a view à vista volta a desenhar
  *   depois de retomar (o congelamento esconde a página para o compositor);
+ * - onExempt(id, { count, seconds }): a conta saiu do congelamento porque a conexão do jogo ficou caindo (1.3.3);
  * - onChange(); lifecycle/priority/isDevTools/now: trocados nos testes.
  */
 export class GameModeController {
@@ -93,6 +113,7 @@ export class GameModeController {
     appPids = null,
     setNoPaint = () => {},
     reshow = () => {},
+    onExempt = () => {},
     onChange = () => {},
     lifecycle = { attach: attachLifecycle, set: setLifecycle, detach: detachLifecycle, rescue: rescueLifecycle },
     priority = { get: (pid) => os.getPriority(pid), set: (pid, p) => os.setPriority(pid, p) },
@@ -100,7 +121,7 @@ export class GameModeController {
     now = Date.now,
     tickMs = TICK_MS,
   }) {
-    Object.assign(this, { listTargets, getSettings, isPaused, pidsOf, appPids, setNoPaint, reshow, onChange, lifecycle, priority, isDevTools, now, tickMs });
+    Object.assign(this, { listTargets, getSettings, isPaused, pidsOf, appPids, setNoPaint, reshow, onExempt, onChange, lifecycle, priority, isDevTools, now, tickMs });
     this.on = false;
     this.by = null; // 'manual' | 'auto'
     this.epoch = 0;
@@ -109,6 +130,8 @@ export class GameModeController {
     this.releasing = new Map(); // id → promessa de retomada em andamento (fechar a conta espera por ela)
     this.held = new Map(); // id → quantas otimizações seguram a conta
     this.inputAt = new Map();
+    this.connections = new Map(); // id → instantes das conexões abertas enquanto a conta estava no ciclo
+    this.exempt = new Set(); // 1.3.3: contas cuja conexão não aguenta o congelamento (até fechar o app)
     this.lowered = new Map(); // pid → prioridade original
     this.lastPriorityAt = -Infinity;
     this.errors = []; // últimas falhas (diagnóstico/e2e)
@@ -122,7 +145,7 @@ export class GameModeController {
     let frozen = 0;
     let cycling = 0;
     for (const e of this.entries.values()) {
-      if (e.role === 'game') cycling++;
+      if (e.role === 'game' && !this.exempt.has(e.id)) cycling++;
       if (e.state === 'frozen') frozen++;
     }
     return { on: this.on, by: this.by, frozen, cycling, settings: this.settings() };
@@ -133,6 +156,7 @@ export class GameModeController {
     return {
       ...this.info(),
       entries: [...this.entries.values()].map((e) => ({ id: e.id, role: e.role, state: e.state, attached: e.attached })),
+      exempt: [...this.exempt],
       lowered: [...this.lowered.keys()],
       errors: this.errors.slice(-5),
     };
@@ -196,7 +220,43 @@ export class GameModeController {
 
   /** Conta em ciclo neste momento (os detectores de "travou" e a otimização automática ignoram). */
   cycling(id) {
-    return this.on && this.entries.get(id)?.role === 'game';
+    return this.on && this.entries.get(id)?.role === 'game' && !this.exempt.has(id);
+  }
+
+  /**
+   * 1.3.3: a página do jogo abriu uma conexão (WebSocket). Em ciclo, conexões repetidas querem dizer que o servidor
+   * derruba a página congelada: a conta sai do congelamento (retoma na hora) e fica sem desenhar e com prioridade baixa.
+   * → true se a conta acabou de ser liberada.
+   */
+  noteConnection(id) {
+    if (!this.cycling(id)) return false;
+    const now = this.now();
+    const { times, trouble } = countReconnect(this.connections.get(id), now);
+    if (!trouble) {
+      this.connections.set(id, times);
+      return false;
+    }
+    this.connections.delete(id);
+    this.exempt.add(id);
+    const e = this.entries.get(id);
+    if (e) this.enqueue(e, async () => {
+      if (e.state === 'frozen') await this.wakeEntry(e);
+      this.detachEntry(e);
+    });
+    try {
+      this.onExempt(id, { count: times.length, seconds: Math.max(1, Math.round((now - times[0]) / 1000)) });
+    } catch (err) {
+      this.note(err);
+    }
+    this.onChange();
+    return true;
+  }
+
+  /** A conta foi removida: esquece a liberação e a contagem. */
+  forget(id) {
+    this.exempt.delete(id);
+    this.connections.delete(id);
+    this.inputAt.delete(id);
   }
 
   /** Clique/tecla do usuário na conta: ela retoma na hora e roda normal por INPUT_GRACE_MS. */
@@ -281,6 +341,7 @@ export class GameModeController {
         inUse: now - (this.inputAt.get(t.id) ?? -Infinity) < INPUT_GRACE_MS,
         devtools: this.isDevTools(t.wc),
         blocked: e.blockedUntil > now,
+        exempt: this.exempt.has(t.id),
       });
       if (e.queued) continue;
       const want = plan.freeze ? cyclePhase(now - this.epoch, staggerOffset(games.indexOf(t), games.length, frozenMs + runMs), frozenMs, runMs) : 'active';

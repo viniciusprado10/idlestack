@@ -134,5 +134,12 @@ modo "Leve" (shared texture), clique automático do bônus da Twitch/Kick (termo
 
 - [x] Registro local (arquivo rotativo) de recargas, reinícios, otimizações, quedas, conexões do jogo, Modo jogo, pausa e Windows
 - [x] Tela no ⋯ da conta, com filtro, "Copiar tudo" e "Abrir pasta do arquivo"
-- [ ] Usar o registro para achar a causa das quedas do Evolution Idle World
+- [x] Usar o registro para achar a causa das quedas do Evolution Idle World (congelamento do Modo jogo)
 - [x] Release 1.3.2
+
+## Versão 1.3.3 — Modo jogo respeita jogo que cai com o congelamento
+
+- [x] Conta cuja conexão cai e reabre 4× em 1 min no ciclo para de congelar sozinha (até fechar o app)
+- [x] Continua sem desenhar e com prioridade baixa; registro de eventos explica
+- [ ] Confirmar no Evolution Idle World que não volta mais para o login com o modo ligado
+- [x] Release 1.3.3

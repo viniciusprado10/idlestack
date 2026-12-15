@@ -92,3 +92,36 @@ test('registro de eventos: reconexões do jogo, recarga, Modo jogo; arquivo loca
     await app.close();
   }
 });
+
+// 1.3.3: no Modo jogo, a conexão que cai em ciclo tira a conta do congelamento (e fica registrado na conta)
+test('Modo jogo: conta cuja conexão cai sem parar sai do congelamento e o registro explica', async () => {
+  test.setTimeout(180_000);
+  const userData = fs.mkdtempSync(path.join(os.tmpdir(), 'idlestack-e2e-reconexao-'));
+  const app = await electron.launch({ args: ['.'], cwd: appDir, env: e2eEnv(userData) });
+  try {
+    const win = await app.firstWindow();
+    await win.waitForFunction(() => typeof window.deck?.getState === 'function');
+    const acc = await win.evaluate((u) => window.deck.addAccount('Digimon', `${u}/play`), base);
+    const snap = () => app.evaluate(() => globalThis.__idlexGameMode.snapshot());
+    await expect.poll(async () => (await win.evaluate((id) => window.deck.listEvents(id), acc.id)).some((e) => e.type === 'carregou')).toBe(true);
+
+    await win.evaluate(() => window.deck.setGameMode(true));
+    await expect.poll(async () => (await snap()).entries.find((e) => e.id === acc.id)?.role).toBe('game');
+    expect((await snap()).cycling).toBe(1);
+
+    // o jogo reconecta ~2,5 s depois de cada queda (mais devagar com a página congelada): na 4ª conexão em ciclo a conta é liberada
+    await expect.poll(async () => (await snap()).exempt, { timeout: 120_000 }).toEqual([acc.id]);
+    const s = await snap();
+    expect(s.on).toBe(true);
+    expect(s.cycling).toBe(0);
+    await expect.poll(async () => (await snap()).entries.find((e) => e.id === acc.id)).toMatchObject({ state: 'active', attached: false });
+    const ev = (await win.evaluate((id) => window.deck.listEvents(id), acc.id)).find((e) => e.type === 'modo-jogo' && e.id === acc.id);
+    expect(ev.detail).toMatch(/^parou de congelar esta conta: a conexão do jogo caiu 4 vezes em \d+ s/);
+
+    // continua liberada durante o resto do modo
+    await new Promise((r) => setTimeout(r, 4000));
+    expect((await snap()).entries.find((e) => e.id === acc.id).state).toBe('active');
+  } finally {
+    await app.close();
+  }
+});

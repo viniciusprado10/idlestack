@@ -876,6 +876,7 @@ const handlers = {
     });
     accounts.forget(id);
     eventLog?.forget(id);
+    gameMode?.forget(id);
     lives?.include(id);
     lives?.forget(id);
     auto?.forget(id);
@@ -1484,7 +1485,11 @@ app.whenReady().then(() => {
     beforeClose: (id) => gameMode?.wake(id) ?? null, // 1.3.0: página congelada volta a rodar antes de fechar
     isCycling: (id) => gameMode?.cycling(id) === true,
     onLiveLink: onGameLiveLink, // 1.3.1: live clicada no jogo vai para a janela Lives da conta
-    onEvent: logEvent, // 1.3.2: registro de eventos por conta
+    onEvent: (id, type, detail) => {
+      logEvent(id, type, detail); // 1.3.2: registro de eventos por conta
+      // 1.3.3: conexão do jogo caindo em ciclo no Modo jogo → a conta para de congelar
+      if (type === 'conexao' || type === 'conexao-erro') gameMode?.noteConnection(id);
+    },
   });
   if (START_HIDDEN) accounts.park(); // as contas já nascem estacionadas
   lives = new LiveManager({
@@ -1506,6 +1511,8 @@ app.whenReady().then(() => {
     appPids: () => new Set(app.getAppMetrics().map((m) => m.pid)),
     setNoPaint: (on) => accounts.setNoPaint(on),
     reshow: (id) => accounts.reshow(id),
+    onExempt: (id, { count, seconds }) =>
+      logEvent(id, 'modo-jogo', `parou de congelar esta conta: a conexão do jogo caiu ${count} vezes em ${seconds} s (continua sem desenhar e com prioridade baixa até fechar o IdleStack)`),
     onChange: pushState,
   });
   if (START_HIDDEN) gameMode.autoSync(true);

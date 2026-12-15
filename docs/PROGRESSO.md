@@ -1,5 +1,23 @@
 # Progresso — quadro do agente mestre
 
+## Versão 1.3.3 — 2026-12-15 (Modo jogo para de congelar conta cuja conexão cai)
+
+**Causa achada com o registro da 1.3.2**: com o Modo jogo ligado, a conexão socket.io do Evolution Idle World caía
+e reabria a cada 3–6 s (cerca de 75 vezes em 4 min) até o jogo recarregar na tela de login; com o modo desligado, uma
+conexão só durou mais de meia hora. O servidor desiste da página congelada (2 s de cada 3).
+
+**Feito**
+1. `gamemode.js`: `countReconnect` (4 conexões em 60 s; abertas a menos de 1 s uma da outra contam uma vez) e
+   `GameModeController.noteConnection(id)`: só conta com a conta no ciclo; no limite, a conta entra em `exempt`,
+   retoma na hora, solta o depurador e não congela mais até fechar o app (sem desenhar e prioridade baixa
+   continuam; `planTarget` ganhou `exempt`). `cycling()`/`info().cycling` não contam a conta liberada.
+   `forget(id)` ao remover a conta.
+2. `main.js`: as conexões/erros de conexão do registro de eventos vão para `noteConnection`; a liberação vira um
+   evento "modo-jogo" na conta com quantas quedas e em quantos segundos.
+3. Testes: 3 novos em `test/gamemode.test.js`; e2e em `e2e/registro-eventos.spec.js` (servidor que derruba o
+   WebSocket: a conta sai do congelamento e o registro explica).
+
+
 ## Versão 1.3.2 — 2026-12-14 (registro de eventos por conta)
 
 **Problema**: o Evolution Idle World desconecta e volta para a tela de login sem dar para saber a causa (o token do

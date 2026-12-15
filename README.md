@@ -163,6 +163,10 @@ Para jogar outra coisa pesada (ou só usar o PC) com o IdleStack aberto sem fech
 - **Lives** (janela 📺 Lives e contas "Live (Kick)") **nunca congelam nem param de desenhar** — os pontos dependem do
   vídeo andando —; só ficam com prioridade baixa.
 - **Exceção por conta**: "Rodar sempre normal (fora do Modo jogo)" no Editar conta ou no botão direito da conta.
+- **Jogo que cai com o congelamento**: se a conexão de uma conta com o servidor do jogo cai e reabre 4 vezes em
+  1 minuto enquanto ela congela (o servidor desiste da página parada e o jogo acaba voltando para o login), o modo
+  **para sozinho de congelar essa conta** até fechar o IdleStack. Ela continua sem desenhar e com prioridade baixa,
+  e o 📜 Registro de eventos da conta conta o que aconteceu.
 - Clicou ou digitou numa conta? Ela volta a rodar na hora e fica normal por 10 s. Ao desligar o modo, Pausar tudo,
   desligar a conta ou sair do app, toda página volta a rodar antes (o jogo grava ao sair), a prioridade volta ao
   normal e o depurador é solto. Enquanto uma conta congela, o alerta de "travou" e a otimização automática de RAM
