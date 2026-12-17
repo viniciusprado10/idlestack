@@ -67,6 +67,8 @@ body { display: flex; flex-direction: column; }
 .account .name .label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .account .name small { color: var(--muted); }
 .account .icon { min-width: 22px; padding: 2px 4px; }
+.account .lives-badge { font-size: 11px; font-variant-numeric: tabular-nums; color: var(--muted); white-space: nowrap; }
+.account .lives-badge.on { color: var(--ok); }
 .empty-group { color: var(--muted); font-size: 12px; padding: 6px 8px; border: 1px dashed var(--line); border-radius: 6px; }
 .empty-hint { color: var(--muted); padding: 8px; margin: 0; }
 

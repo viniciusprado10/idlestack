@@ -55,7 +55,7 @@ contextBridge.exposeInMainWorld('deck', {
   installUpdate: () => call('app:installUpdate'),
   checkUpdate: () => call('app:checkUpdate'),
   copyPixCode: () => call('app:copyPixCode'), // Pix copia e cola (texto fixo no main)
-  openLives: () => call('app:openLives'), // 1.2.0: janela "Lives" (Twitch/Kick por conta de jogo)
+  openLives: (accountId) => call('app:openLives', typeof accountId === 'string' ? { accountId } : undefined), // 1.3.5: a conta do contador 📺 // 1.2.0: janela "Lives" (Twitch/Kick por conta de jogo)
   setGameMode: (on) => call('app:gameMode', { on: on === true }), // 1.3.0: 🎮 Modo jogo
   // rodada 9: avisos no celular (ntfy)
   newNtfyTopic: () => call('ntfy:newTopic'), // → 'idlex-…'

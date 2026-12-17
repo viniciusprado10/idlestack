@@ -11,7 +11,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ConfigStore, MAX_ACCOUNTS, MAX_GROUPS, newAccount, newGroup, writeFileAtomic } from './config.js';
 import { channelUrl } from '../shared/live.js';
-import { PLATFORM_BASE, PLATFORM_LABEL, addLiveFromLink, fullLiveKey, isLiveSite, liveFromUrl, liveLinkNote, legacyLiveItems, liveKey, liveUrl, MAX_LIVES_PER_ACCOUNT, mergeLiveItems, moveLiveItem, sanitizeLivesSettings, setPlatformEnabled } from '../shared/lives.js';
+import { PLATFORM_BASE, PLATFORM_LABEL, addLiveFromLink, fullLiveKey, isLiveSite, liveFromUrl, liveLinkNote, legacyLiveItems, liveKey, liveUrl, MAX_LIVES_PER_ACCOUNT, mergeLiveItems, moveLiveItem, sanitizeLivesSettings, setPlatformEnabled, tallyLives } from '../shared/lives.js';
 import { LiveManager, liveAccounts } from './lives.js';
 import { AccountManager } from './accounts.js';
 import { IpcError, LIVES_VALIDATORS, registerIpc, validate } from './ipc.js';
@@ -183,6 +183,7 @@ function state() {
     appUpdate: appUpdate ? { ...appUpdate.info(), install: appInstaller?.info() ?? null } : null,
     paused: isPaused(),
     livesOpen: lives?.openCount ?? 0, // 1.2.0: botão "📺 Lives" mostra quantas estão abertas
+    livesTally: lives ? tallyLives(lives.snapshot()) : null, // 1.3.5: 📺 configuradas/abertas/ao vivo por conta e total
     gameMode: gameMode?.info() ?? null, // 1.3.0: botão "🎮 Modo jogo" (ligado/desligado, quantas congelando)
   };
 }
@@ -1026,7 +1027,13 @@ const handlers = {
     clipboard.writeText(PIX_COPIA_E_COLA);
     return true;
   },
-  'app:openLives': () => {
+  'app:openLives': (p) => {
+    // 1.3.5: o contador 📺 da conta abre a janela já nessa conta, na aba com lives ao vivo/abertas
+    const t = p?.accountId && lives ? tallyLives(lives.snapshot()).byAccount[p.accountId] : null;
+    if (t) {
+      focusLivesWindow({ accountId: p.accountId, platform: t.platform, channel: null, note: '' });
+      return true;
+    }
     openLivesWindow();
     return true;
   },

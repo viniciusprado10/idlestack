@@ -150,3 +150,9 @@ modo "Leve" (shared texture), clique automático do bônus da Twitch/Kick (termo
 - [x] Lives no registro de eventos da conta (estado e motivo)
 - [ ] Confirmar com as lives reais da Twitch que não caem mais como encerradas
 - [x] Release 1.3.4
+
+## Versão 1.3.5 — Contador de lives por conta
+
+- [x] Selo 📺 configuradas/abertas/ao vivo em cada conta de jogo com lives; clique abre a janela Lives nela
+- [x] Total no botão 📺 Lives
+- [x] Release 1.3.5

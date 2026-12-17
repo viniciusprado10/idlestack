@@ -1,6 +1,7 @@
 import { bestColumns, fitZoom } from '../shared/layout.js';
 import { originLabel } from '../shared/origin.js';
 import { liveCellLabel, parseChannels } from '../shared/live.js';
+import { liveTallyText } from '../shared/lives.js';
 import {
   ACCOUNT_COLORS,
   COLOR_LABELS,
@@ -144,6 +145,25 @@ function clearDropMarks() {
   }
 }
 
+/** 1.3.5: 📺 configuradas/abertas/ao vivo da conta; o clique abre a janela Lives nessa conta. */
+function livesBadge(acc) {
+  const t = state.livesTally?.byAccount?.[acc.id];
+  const { text, title } = liveTallyText(t);
+  if (!text) return null;
+  return el(
+    'button',
+    {
+      type: 'button',
+      class: `icon lives-badge${t.live ? ' on' : ''}`,
+      'data-key': `${acc.id}:lives`,
+      title: `${title}\nClique para abrir as lives desta conta`,
+      'aria-label': `Lives de ${acc.name}: ${title}. Abrir`,
+      onclick: () => act(() => deck.openLives(acc.id)),
+    },
+    `📺 ${text}`,
+  );
+}
+
 function renderAccountItem(acc) {
   const st = statusOf(acc);
   const li = el(
@@ -209,6 +229,7 @@ function renderAccountItem(acc) {
       el('small', { class: `st st-${st}` }, STATUS_LABEL[st] ?? st),
       el('small', { class: 'ram', hidden: true }),
     ),
+    livesBadge(acc),
     el('button', {
       type: 'button',
       class: 'icon',
@@ -720,7 +741,10 @@ function renderToolbar() {
   // selo no botão 🧩 quando há atualização de extensão esperando revisão
   const ups = pendingUpdateCount(state.extensions);
   setText($('#btn-extensions'), ups ? `🧩 Extensões (${ups})` : '🧩 Extensões');
-  setText($('#btn-lives'), state.livesOpen ? `📺 Lives (${state.livesOpen})` : '📺 Lives');
+  // 1.3.5: total de todas as contas, configuradas/abertas/ao vivo
+  const tally = liveTallyText(state.livesTally?.sum);
+  setText($('#btn-lives'), tally.text ? `📺 Lives ${tally.text}` : state.livesOpen ? `📺 Lives (${state.livesOpen})` : '📺 Lives');
+  $('#btn-lives').title = tally.title ? `Lives: ${tally.title}` : 'Lives da Twitch e da Kick por conta de jogo (janela própria)';
   for (const b of document.querySelectorAll('[data-layout]')) {
     const on = b.dataset.layout === cfg().layout;
     b.classList.toggle('active', on);

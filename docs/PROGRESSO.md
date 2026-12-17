@@ -1,5 +1,21 @@
 # Progresso — quadro do agente mestre
 
+## Versão 1.3.5 — 2026-12-17 (contador de lives por conta)
+
+**Pedido**: ver, sem abrir a janela Lives, quantas lives cada jogo tem configuradas, abertas e de fato ao vivo
+("6/4/2"). As notas de estudo do outro app (docs/re, só comportamento) não registram o formato do contador; a
+ideia e o formato são do usuário. As lives já rodavam sem a janela aberta (janela fora da tela desde a 1.2.0).
+
+**Feito**
+1. `shared/lives.js`: `tallyLives(snapshot)` → por conta e total { configuradas, abertas, ao vivo } e a aba da
+   plataforma com mais lives ao vivo/abertas; `liveTallyText` → "6/4/2" e a explicação.
+2. `main.js`: `livesTally` no estado da UI; `app:openLives` aceita `{ accountId }` (validado em `ipc.js`) e abre a
+   janela Lives nessa conta e aba.
+3. UI: selo `📺 6/4/2` na conta (verde com alguma ao vivo, dica com a explicação, clique abre as lives da conta);
+   botão "📺 Lives 6/4/2" com o total.
+4. Testes: `test/lives.test.js` (contagem, textos, validação) e `e2e/lives-janela.spec.js` (selo, botão, clique).
+
+
 ## Versão 1.3.4 — 2026-12-17 (live travada não vira "encerrada"; lives no registro)
 
 **Problema**: lives da Twitch travavam e o IdleStack as dava como encerradas estando no ar (4 amostras de 15 s sem

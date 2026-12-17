@@ -257,7 +257,12 @@ export const VALIDATORS = {
   'app:checkUpdate': (p) => noPayload(p),
   'app:copyPixCode': (p) => noPayload(p),
   // 1.2.0: abre (ou traz para frente) a janela "Lives", sem dados
-  'app:openLives': (p) => noPayload(p),
+  'app:openLives': (p) => (p === undefined || p === null ? null : (() => {
+    const o = obj(p);
+    if (Object.keys(o).some((k) => k !== 'accountId')) fail('app:openLives só aceita accountId');
+    if (!isAccountId(o.accountId)) fail('conta inválida');
+    return { accountId: o.accountId };
+  })()),
   // 1.3.0: liga/desliga o Modo jogo ({ on })
   'app:gameMode': (p) => ({ on: bool(obj(p).on, 'on') }),
   // rodada 9: ntfy — novo tópico (gerado no main), copiar o tópico e o teste (servidor/tópico do formulário)

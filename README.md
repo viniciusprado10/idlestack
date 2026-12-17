@@ -176,7 +176,14 @@ Para jogar outra coisa pesada (ou só usar o PC) com o IdleStack aberto sem fech
 
 ## Lives da Twitch e da Kick
 
-Para jogos que dão recompensas a quem assiste lives: clique em **📺 Lives** na barra. A janela de Lives tem:
+Para jogos que dão recompensas a quem assiste lives: clique em **📺 Lives** na barra. As lives rodam sozinhas desde
+que o IdleStack abre, com a janela Lives fechada e o app minimizado; a janela serve para configurar e assistir.
+
+**Contador**: na barra lateral, cada conta de jogo com lives mostra **📺 6/4/2** = 6 lives configuradas, 4 abertas
+(ocupando vaga, mesmo conferindo se o canal está no ar) e 2 ao vivo de fato (vídeo andando, somando pontos); fica
+verde quando alguma está ao vivo e o clique abre a janela Lives naquela conta. O botão **📺 Lives** mostra o total.
+
+A janela de Lives tem:
 
 - **Conta de jogo** (no topo): as lives abrem **no login dessa conta** (mesma partição isolada), então o login da
   Twitch/Kick e os bônus de live do jogo ficam nela. Entre na plataforma pelo botão **Entrar na Twitch/Kick** (abre

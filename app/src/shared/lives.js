@@ -434,3 +434,42 @@ export function liveCounts(lives) {
 }
 
 export const OPEN_STATES = Object.freeze(['ao-vivo', 'trocando']);
+
+/**
+ * 1.3.5: contador das lives a partir do LiveManager.snapshot(): por conta de jogo e no total,
+ * { total (configuradas), open (abertas, ao vivo ou não), live (abertas com o vídeo andando) }.
+ * `platform`: a aba que a janela Lives deve abrir para a conta (a que tem mais lives ao vivo, depois abertas).
+ */
+export function tallyLives(snapshot) {
+  const byAccount = {};
+  const sum = { total: 0, open: 0, live: 0 };
+  for (const [id, acc] of Object.entries(snapshot?.accounts ?? {})) {
+    const t = { total: 0, open: 0, live: 0, platform: null };
+    const score = { twitch: 0, kick: 0 };
+    for (const [key, it] of Object.entries(acc?.items ?? {})) {
+      const platform = key.split(':')[0];
+      const live = Boolean(it?.open) && it.state === 'ao-vivo';
+      t.total++;
+      if (it?.open) t.open++;
+      if (live) t.live++;
+      if (platform in score) score[platform] += 1 + (it?.open ? 10 : 0) + (live ? 100 : 0);
+    }
+    if (!t.total) continue;
+    t.platform = score.kick > score.twitch ? 'kick' : 'twitch';
+    byAccount[id] = t;
+    sum.total += t.total;
+    sum.open += t.open;
+    sum.live += t.live;
+  }
+  return { byAccount, sum };
+}
+
+/** Texto do contador "configuradas/abertas/ao vivo" e a explicação (dica do mouse e leitor de tela). */
+export function liveTallyText(t) {
+  if (!t?.total) return { text: '', title: '' };
+  const n = (v, um, varios) => `${v} ${v === 1 ? um : varios}`;
+  return {
+    text: `${t.total}/${t.open}/${t.live}`,
+    title: `${n(t.total, 'live configurada', 'lives configuradas')} · ${n(t.open, 'aberta', 'abertas')} · ${n(t.live, 'ao vivo', 'ao vivo')} agora`,
+  };
+}

@@ -257,6 +257,32 @@ describe('plano: limite, Ordem e reserva, encerradas', () => {
     expect(w.reload).toBe(true); // travou de novo mais tarde: recarrega de novo antes de desistir
     expect(w.state).toBe('trocando');
   });
+  it('1.3.5: contador configuradas/abertas/ao vivo por conta e no total; aba da janela', () => {
+    const snap = {
+      accounts: {
+        [A]: {
+          items: {
+            'twitch:a': { state: 'ao-vivo', open: true },
+            'twitch:b': { state: 'trocando', open: true },
+            'kick:c': { state: 'ao-vivo', open: true },
+            'kick:d': { state: 'ao-vivo', open: true },
+            'twitch:e': { state: 'encerrada', open: false },
+            'twitch:f': { state: 'reserva', open: false },
+          },
+        },
+        [B]: { items: {} },
+      },
+    };
+    const t = L.tallyLives(snap);
+    expect(t.byAccount[A]).toEqual({ total: 6, open: 4, live: 3, platform: 'kick' });
+    expect(t.byAccount[B]).toBeUndefined(); // sem lives: sem contador
+    expect(t.sum).toEqual({ total: 6, open: 4, live: 3 });
+    expect(L.tallyLives(null)).toEqual({ byAccount: {}, sum: { total: 0, open: 0, live: 0 } });
+    expect(L.tallyLives({ accounts: { [A]: { items: { 'twitch:x': { state: 'reserva', open: false } } } } }).byAccount[A].platform).toBe('twitch');
+    expect(L.liveTallyText(t.byAccount[A])).toEqual({ text: '6/4/3', title: '6 lives configuradas · 4 abertas · 3 ao vivo agora' });
+    expect(L.liveTallyText({ total: 1, open: 1, live: 0 }).title).toBe('1 live configurada · 1 aberta · 0 ao vivo agora');
+    expect(L.liveTallyText({ total: 0, open: 0, live: 0 })).toEqual({ text: '', title: '' });
+  });
   it('sampleIssue: motivo legível para o registro', () => {
     expect(L.sampleIssue(null)).toBe('a página não respondeu');
     expect(L.sampleIssue({ video: false })).toBe('sem vídeo na página');
@@ -286,6 +312,9 @@ describe('IPC e preload da janela Lives', () => {
     expect(() => LIVES_VALIDATORS['lives:state']({ x: 1 })).toThrow();
     // a UI principal só abre a janela; os canais lives:* não estão na allowlist dela
     expect(VALIDATORS['app:openLives']()).toBe(null);
+    expect(VALIDATORS['app:openLives']({ accountId: A })).toEqual({ accountId: A }); // 1.3.5: contador da conta
+    expect(() => VALIDATORS['app:openLives']({ accountId: 'x' })).toThrow();
+    expect(() => VALIDATORS['app:openLives']({ accountId: A, url: 'https://evil/' })).toThrow();
     expect(Object.keys(VALIDATORS).some((c) => c.startsWith('lives:'))).toBe(false);
   });
   it('só a página da janela Lives chama os canais lives:* (a UI principal é recusada)', async () => {

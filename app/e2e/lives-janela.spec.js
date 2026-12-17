@@ -103,6 +103,17 @@ test('janela Lives: Twitch e Kick por conta de jogo, limite, reserva, barra, log
       expect.stringMatching(/^twitch\/morto1: vídeo sem andar há \d+ s \(sem vídeo na página\): recarregando a página$/),
       expect.stringMatching(/^twitch\/morto1: encerrada \(sem vídeo na página há \d+ s, mesmo depois de recarregar\)/),
     ]));
+    // 1.3.5: contador 📺 configuradas/abertas/ao vivo na conta (só nas que têm lives) e o total no botão
+    await expect(win.locator(`[data-key="${jogo.id}:lives"]`)).toHaveText('📺 3/2/2', { timeout: 20_000 });
+    await expect(win.locator(`[data-key="${jogo.id}:lives"]`)).toHaveClass(/on/);
+    expect(await win.locator(`[data-key="${jogo.id}:lives"]`).getAttribute('title')).toMatch(/^3 lives configuradas · 2 abertas · 2 ao vivo agora/);
+    await expect(win.locator(`[data-key="${jogo2.id}:lives"]`)).toHaveCount(0);
+    await expect(win.locator('#btn-lives')).toHaveText('📺 Lives 3/2/2');
+    // clicar no contador leva a janela Lives à conta (na aba com mais lives ao vivo/abertas)
+    await lw.selectOption('#lv-account', jogo2.id);
+    await expect(lw.locator('#lv-account')).toHaveValue(jogo2.id);
+    await win.click(`[data-key="${jogo.id}:lives"]`);
+    await expect(lw.locator('#lv-account')).toHaveValue(jogo.id);
     // mesma partição da conta de jogo
     const part = await app.evaluate(({ webContents, session }, id) => {
       const ses = session.fromPartition(`persist:acct-${id}`);
