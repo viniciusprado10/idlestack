@@ -1497,6 +1497,7 @@ app.whenReady().then(() => {
     sessionFor: (id) => accounts.sessionFor(id),
     createHostWindow: createParkWindow, // fora da tela, não focável, fora da barra de tarefas
     onChange: pushState, // janela Lives, contador do botão 📺 na UI principal e bloqueio de suspensão
+    onEvent: logEvent, // 1.3.4: estado das lives (travou, recarregou, encerrada e por quê) no registro da conta
     ...LIVES_OPTIONS,
   });
   // 1.3.0: 🎮 Modo jogo — contas ligadas e lives abertas; congelamento em ciclos, sem desenhar e prioridade baixa

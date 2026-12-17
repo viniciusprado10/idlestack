@@ -31,6 +31,7 @@ export const EVENT_LABEL = Object.freeze({
   'conexao-erro': 'Conexão com o servidor falhou',
   'dados-limpos': 'Dados da conta limpos',
   'modo-jogo': 'Modo jogo',
+  live: 'Live',
   pausa: 'Pausar tudo',
   sistema: 'Windows',
   app: 'IdleStack',

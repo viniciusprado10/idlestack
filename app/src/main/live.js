@@ -17,10 +17,14 @@ export const LIVE_WORLD_ID = 1077;
 export const LIVE_PROBE = `(() => {
   let best = null;
   let area = 0;
+  let playing = null;
+  let playingArea = 0;
   for (const v of document.querySelectorAll('video')) {
     const a = v.clientWidth * v.clientHeight;
     if (a >= area) { area = a; best = v; }
+    if (!v.paused && !v.ended && v.readyState >= 2 && a >= playingArea) { playingArea = a; playing = v; }
   }
+  if (playing) best = playing;
   const first = (list) => { for (const s of list) { const e = document.querySelector(s); if (e) return e; } return null; };
   const pts = first(['[data-test-selector="copo-balance-string"]', '[data-testid="channel-points-balance"]']);
   const raw = pts ? String(pts.textContent).trim().slice(0, 16) : '';

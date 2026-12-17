@@ -1,5 +1,20 @@
 # Progresso — quadro do agente mestre
 
+## Versão 1.3.4 — 2026-12-17 (live travada não vira "encerrada"; lives no registro)
+
+**Problema**: lives da Twitch travavam e o IdleStack as dava como encerradas estando no ar (4 amostras de 15 s sem
+o vídeo andar = encerrada, descarregada por 5 min). Conferido no navegador: na Twitch atual a sonda acha o vídeo e o
+tempo dele anda; o que faltava era tratar o player travado. Não havia registro das lives.
+
+**Feito**
+1. `shared/lives.js` `LiveWatch`: N amostras paradas → recarrega a página uma vez (`reload`); só depois de mais N
+   paradas é encerrada; voltar a andar renova a chance. `sampleIssue(raw)`: motivo legível.
+2. `main/live.js` sonda: prefere o maior vídeo tocando (um vídeo parado maior — prévia/anúncio — não engana).
+3. `main/lives.js`: recarrega quando o `LiveWatch` pede; `onEvent` registra na conta de jogo aberta, ao vivo,
+   travou, recarregando (com o motivo), encerrada, volta de raid, página caída e recarga por RAM (tipo "live").
+4. Testes: `test/lives.test.js`, `test/live.test.js` (sonda com document falso) e `e2e/lives-janela.spec.js`.
+
+
 ## Versão 1.3.3 — 2026-12-15 (Modo jogo para de congelar conta cuja conexão cai)
 
 **Causa achada com o registro da 1.3.2**: com o Modo jogo ligado, a conexão socket.io do Evolution Idle World caía

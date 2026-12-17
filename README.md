@@ -197,7 +197,10 @@ Para jogos que dão recompensas a quem assiste lives: clique em **📺 Lives** n
   conta (anúncio não consegue colocar live na lista); se a conta estiver navegando na própria Twitch/Kick, os links
   funcionam normalmente.
 
-Live encerrada (nenhum vídeo andando por ~1 min) é descarregada e reconferida a cada 5 min (ajustável); depois de
+Live com o vídeo parado por ~1 min é **recarregada uma vez** (o player da Twitch às vezes trava); só se continuar
+parada mais ~1 min ela é dada como encerrada, descarregada e reconferida a cada 5 min (ajustável). O que acontece
+com cada live (abriu, ao vivo, travou, recarregou, encerrou e por quê) aparece no 📜 Registro de eventos da conta de
+jogo. Depois de
 uma raid, a página volta ao canal certo se ninguém mexer nela por 2 min. Sem som por padrão; as lives ficam numa
 janela fora da tela (como o estacionamento das contas) e seguem tocando com o IdleStack minimizado; **Pausar tudo**
 fecha as lives; acima de 1,5 GB uma live é recarregada (no máximo 1× a cada 10 min). Cada live usa de 300 MB a 1 GB.
@@ -217,7 +220,9 @@ fecha as lives; acima de 1,5 GB uma live é recarregada (no máximo 1× a cada 1
 No **⋯** de cada conta, **📜 Registro de eventos** mostra, com a hora: conta ligada/desligada, páginas carregadas,
 recargas (suas e do próprio jogo), reinícios e otimizações (manual ou pelo limite de RAM), quedas e travamentos,
 cada vez que o **jogo abre a conexão com o servidor** (uma reconexão = a anterior caiu) e eventos gerais: 🎮 Modo
-jogo ligado/desligado, Pausar tudo, PC suspenso/bloqueado e o IdleStack aberto/fechado. Para achar a causa de uma
+jogo ligado/desligado, Pausar tudo, PC suspenso/bloqueado e o IdleStack aberto/fechado. Desde a 1.3.4 também as
+**lives** da conta: aberta, ao vivo, travou, recarregada (e o motivo: página sem resposta, sem vídeo, vídeo pausado
+ou parado), encerrada e recarga pelo limite de RAM. Para achar a causa de uma
 desconexão, veja o que aconteceu logo antes. **Copiar tudo** leva o texto para colar numa conversa.
 
 Fica só no seu computador (`eventos.log` na pasta de dados do IdleStack, até ~1 MB), nunca é enviado, e os

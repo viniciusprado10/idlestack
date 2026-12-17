@@ -299,3 +299,4 @@ dialog fieldset.settings-group { border-top: 1px solid var(--line, #2a2f3a); pad
 .ev-row.ev-warn b { color: var(--warn); }
 .ev-row.ev-caiu b, .ev-row.ev-desistiu b, .ev-row.ev-conexao-erro b { color: var(--bad); }
 .ev-row.ev-conexao b { color: var(--ok); font-weight: 500; }
+.ev-row.ev-live b { color: var(--accent); font-weight: 500; }

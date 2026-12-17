@@ -143,3 +143,10 @@ modo "Leve" (shared texture), clique automático do bônus da Twitch/Kick (termo
 - [x] Continua sem desenhar e com prioridade baixa; registro de eventos explica
 - [ ] Confirmar no Evolution Idle World que não volta mais para o login com o modo ligado
 - [x] Release 1.3.3
+
+## Versão 1.3.4 — Live travada não é dada como encerrada
+
+- [x] Vídeo parado ~1 min → recarrega a live uma vez antes de dar como encerrada
+- [x] Lives no registro de eventos da conta (estado e motivo)
+- [ ] Confirmar com as lives reais da Twitch que não caem mais como encerradas
+- [x] Release 1.3.4

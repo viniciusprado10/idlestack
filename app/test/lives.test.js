@@ -229,13 +229,39 @@ describe('plano: limite, Ordem e reserva, encerradas', () => {
     expect(plan.open.size).toBe(0);
     expect(plan.states.get(`${A}|twitch:a1`)).toBe('pausada');
   });
-  it('LiveWatch: vídeo andando = ao vivo; parado N amostras = encerrada', () => {
+  it('LiveWatch: vídeo andando = ao vivo; parado N amostras = recarrega uma vez; parado de novo = encerrada', () => {
     const w = new L.LiveWatch({ offlineSamples: 3 });
     expect(w.observe({ video: true, playing: true, t: 1 })).toBe('trocando');
     expect(w.observe({ video: true, playing: true, t: 2 })).toBe('ao-vivo');
     expect(w.observe({ video: false })).toBe('ao-vivo');
     expect(w.observe({ video: false })).toBe('trocando');
+    expect(w.reload).toBe(false);
+    expect(w.observe({ video: false })).toBe('trocando'); // 1.3.4: em vez de encerrada, recarrega
+    expect(w.reload).toBe(true);
+    expect(w.observe({ video: false })).toBe('trocando');
+    expect(w.reload).toBe(false); // só uma vez
+    expect(w.observe({ video: false })).toBe('trocando');
     expect(w.observe({ video: false })).toBe('encerrada');
+  });
+  it('LiveWatch: travada que volta depois de recarregar fica ao vivo e ganha nova chance de recarregar', () => {
+    const w = new L.LiveWatch({ offlineSamples: 2 });
+    w.observe({ video: true, playing: true, t: 1 });
+    expect(w.observe({ video: true, playing: true, t: 5 })).toBe('ao-vivo');
+    w.observe({ video: true, playing: true, t: 5 }); // parou
+    w.observe({ video: true, playing: true, t: 5 });
+    expect(w.reload).toBe(true);
+    w.observe({ video: true, playing: true, t: 0.5 }); // página nova
+    expect(w.observe({ video: true, playing: true, t: 3 })).toBe('ao-vivo');
+    w.observe({ video: true, playing: false, t: 3 });
+    w.observe({ video: true, playing: false, t: 3 });
+    expect(w.reload).toBe(true); // travou de novo mais tarde: recarrega de novo antes de desistir
+    expect(w.state).toBe('trocando');
+  });
+  it('sampleIssue: motivo legível para o registro', () => {
+    expect(L.sampleIssue(null)).toBe('a página não respondeu');
+    expect(L.sampleIssue({ video: false })).toBe('sem vídeo na página');
+    expect(L.sampleIssue({ video: true, playing: false })).toBe('vídeo pausado ou carregando');
+    expect(L.sampleIssue({ video: true, playing: true, t: 3 })).toBe('vídeo parado');
   });
   it('textos de estado explicam o que acontece', () => {
     expect(L.liveStateInfo('encerrada', { recheckMin: 7 }).detail).toBe('Encerrada: volta sozinha quando o canal entrar ao vivo (confere a cada 7 min).');
@@ -316,7 +342,7 @@ describe('check-security (1.2.0)', () => {
 
 describe('LiveManager (electron falso)', () => {
   const play = (t) => ({ video: true, playing: true, t });
-  function setup(items, { maxOpen = 2, ordered = true, sampleMs } = {}) {
+  function setup(items, { maxOpen = 2, ordered = true, sampleMs, onEvent } = {}) {
     globalThis.__views = [];
     const config = { accounts: [{ id: A, name: 'Jogo', lives: { ordered, max: null, items } }], lives: { maxOpen, recheckMin: 5, memLimitMB: 1536 } };
     let now = 0;
@@ -324,6 +350,7 @@ describe('LiveManager (electron falso)', () => {
     const m = new LiveManager({
       getConfig: () => config,
       createHostWindow: () => host,
+      onEvent,
       bases: { twitch: 'http://t.test/tw', kick: 'http://k.test/k' },
       timings: { offlineSamples: 2, recheckOverrideMs: 1000, priorityMs: 1000, returnAfterInputMs: 0, ...(sampleMs ? { sampleMs } : {}) },
       now: () => now,
@@ -345,14 +372,31 @@ describe('LiveManager (electron falso)', () => {
   });
 
   it('encerrada: fecha, a reserva entra; depois do intervalo reconfere e a de cima volta', async () => {
-    const { m, wc, setNow } = setup([it_('twitch', 'tw1'), it_('twitch', 'tw2'), it_('kick', 'k1')]);
+    const events = [];
+    const { m, wc, setNow } = setup([it_('twitch', 'tw1'), it_('twitch', 'tw2'), it_('kick', 'k1')], { onEvent: (...e) => events.push(e) });
     m.reconcile();
-    wc('twitch:tw1').sample = null; // sem vídeo
+    const tw1 = wc('twitch:tw1');
+    tw1.sample = { video: false, playing: false, t: 0 }; // sem vídeo
     wc('twitch:tw2').sample = play(1);
     await m.tick();
     wc('twitch:tw2').sample = play(2);
     await m.tick();
+    // 1.3.4: primeiro recarrega a página parada (player travado volta assim)
+    expect(m.runs.has(`${A}|twitch:tw1`)).toBe(true);
+    expect(tw1.loads).toBe(2);
+    expect(m.snapshot().accounts[A].items['twitch:tw1'].state).toBe('trocando');
+    wc('twitch:tw2').sample = play(3);
+    await m.tick();
+    wc('twitch:tw2').sample = play(4);
+    await m.tick();
     expect(m.runs.has(`${A}|twitch:tw1`)).toBe(false);
+    const texts = events.filter(([id, type]) => id === A && type === 'live').map(([, , d]) => d);
+    expect(texts).toEqual(expect.arrayContaining([
+      'twitch/tw1: aberta',
+      'twitch/tw2: ao vivo (vídeo andando)',
+      expect.stringMatching(/^twitch\/tw1: vídeo sem andar há \d+ s \(sem vídeo na página\): recarregando a página$/),
+      expect.stringMatching(/^twitch\/tw1: encerrada \(sem vídeo na página há \d+ s, mesmo depois de recarregar\): confere de novo em \d+ min$/),
+    ]));
     expect([...m.runs.keys()]).toEqual([`${A}|twitch:tw2`, `${A}|kick:k1`]);
     expect(m.snapshot().accounts[A].items['twitch:tw1'].state).toBe('encerrada');
     expect(m.snapshot().accounts[A].items['twitch:tw2'].state).toBe('ao-vivo');

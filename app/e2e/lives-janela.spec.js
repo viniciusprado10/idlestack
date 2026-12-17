@@ -95,6 +95,14 @@ test('janela Lives: Twitch e Kick por conta de jogo, limite, reserva, barra, log
     await expect.poll(openUrls, { timeout: 20_000 }).toEqual([`${base}/kick/vivo-k`, `${base}/twitch/vivo1`]);
     const snap = () => app.evaluate((_e, id) => globalThis.__idlexLives.snapshot().accounts[id], jogo.id);
     expect((await snap()).items['twitch:morto1'].state).toBe('encerrada');
+    // 1.3.4: antes de dar como encerrada, recarrega uma vez; o registro da conta conta o que houve e por quê
+    const liveEvents = (await win.evaluate((id) => window.deck.listEvents(id), jogo.id)).filter((e) => e.type === 'live').map((e) => e.detail);
+    expect(liveEvents).toEqual(expect.arrayContaining([
+      'twitch/morto1: aberta',
+      'twitch/vivo1: ao vivo (vídeo andando)',
+      expect.stringMatching(/^twitch\/morto1: vídeo sem andar há \d+ s \(sem vídeo na página\): recarregando a página$/),
+      expect.stringMatching(/^twitch\/morto1: encerrada \(sem vídeo na página há \d+ s, mesmo depois de recarregar\)/),
+    ]));
     // mesma partição da conta de jogo
     const part = await app.evaluate(({ webContents, session }, id) => {
       const ses = session.fromPartition(`persist:acct-${id}`);

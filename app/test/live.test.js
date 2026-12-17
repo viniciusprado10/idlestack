@@ -41,6 +41,13 @@ describe('canais', () => {
     expect(LIVE_PROBE.match(/textContent/g)).toHaveLength(1);
     expect(LIVE_PROBE).toMatch(/String\(pts\.textContent\)\.trim\(\)\.slice\(0, 16\)/);
   });
+  it('1.3.4: a sonda prefere o maior vídeo TOCANDO (anúncio/prévia parados maiores não enganam)', () => {
+    const v = (w, h, paused, t) => ({ clientWidth: w, clientHeight: h, paused, ended: false, readyState: 4, currentTime: t });
+    const run = (videos) => new Function('document', `return ${LIVE_PROBE}`)({ querySelectorAll: () => videos, querySelector: () => null });
+    expect(run([v(1280, 720, true, 1), v(640, 360, false, 42)])).toMatchObject({ video: true, playing: true, t: 42 });
+    expect(run([v(640, 360, true, 1), v(1280, 720, true, 9)])).toMatchObject({ video: true, playing: false, t: 9 }); // nenhum tocando: o maior
+    expect(run([])).toMatchObject({ video: false, playing: false });
+  });
   it('rótulo da célula', () => {
     expect(liveCellLabel({ channel: 'abc', state: 'ao-vivo' })).toBe('📺 abc · ao vivo');
     expect(liveCellLabel(null)).toBe('');

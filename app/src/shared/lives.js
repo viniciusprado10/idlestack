@@ -322,7 +322,8 @@ export function planLives({ accounts, open = new Set(), memo = new Map(), now = 
 
 /**
  * Acompanhamento de uma live aberta pela sonda: "ao vivo" = vídeo tocando e o tempo dele andou desde a amostra
- * anterior; N amostras sem andar = encerrada.
+ * anterior. 1.3.4: N amostras sem andar → primeiro RECARREGA a página uma vez (`reload` fica true: player da Twitch
+ * travado volta assim); só se continuar parada mais N amostras é encerrada. Live travada não é dada como encerrada.
  */
 export class LiveWatch {
   constructor(timings = LIVES_TIMINGS) {
@@ -334,6 +335,8 @@ export class LiveWatch {
     this.state = 'trocando';
     this.stalls = 0;
     this.lastT = null;
+    this.retried = false;
+    this.reload = false;
   }
 
   /** → 'ao-vivo' | 'trocando' | 'encerrada' */
@@ -341,16 +344,35 @@ export class LiveWatch {
     const s = cleanSample(sample);
     const advancing = s.playing && this.lastT !== null && s.t > this.lastT + 0.1;
     this.lastT = s.playing ? s.t : null;
+    this.reload = false;
     if (advancing) {
       this.stalls = 0;
+      this.retried = false;
       this.state = 'ao-vivo';
     } else if (++this.stalls >= this.t.offlineSamples) {
-      this.state = 'encerrada';
+      if (!this.retried) {
+        // parada: recarrega a página uma vez antes de desistir
+        this.retried = true;
+        this.reload = true;
+        this.stalls = 0;
+        this.lastT = null;
+        this.state = 'trocando';
+      } else {
+        this.state = 'encerrada';
+      }
     } else if (this.state === 'ao-vivo' && this.stalls >= 2) {
       this.state = 'trocando'; // travou: ainda conferindo
     }
     return this.state;
   }
+}
+
+/** Por que a amostra não mostra o vídeo andando (texto do registro de eventos). `raw` = resposta crua da sonda. */
+export function sampleIssue(raw) {
+  if (!raw || typeof raw !== 'object') return 'a página não respondeu';
+  if (raw.video !== true) return 'sem vídeo na página';
+  if (raw.playing !== true) return 'vídeo pausado ou carregando';
+  return 'vídeo parado';
 }
 
 /** Pontos de canal lidos da página ("1.234", "1,2 mil", "12.5K") → número, ou null se não parecer um saldo. */

@@ -18,6 +18,7 @@ import {
   liveUrl,
   loginUrl,
   planLives,
+  sampleIssue,
   sanitizeLivesSettings,
 } from '../shared/lives.js';
 
@@ -53,8 +54,9 @@ export class LiveManager {
    * createHostWindow({width,height}): janela fora da tela; onChange(): avisa as janelas;
    * bases/timings: só os e2e de desenvolvimento trocam.
    */
-  constructor({ getConfig, sessionFor, createHostWindow, onChange, bases = PLATFORM_BASE, timings = {}, now = Date.now }) {
+  constructor({ getConfig, sessionFor, createHostWindow, onChange, onEvent = null, bases = PLATFORM_BASE, timings = {}, now = Date.now }) {
     this.getConfig = getConfig;
+    this.onEvent = onEvent; // 1.3.4: registro de eventos (na conta de jogo dona da live)
     this.sessionFor = sessionFor ?? (() => null);
     this.createHostWindow = createHostWindow;
     this.onChange = onChange ?? (() => {});
@@ -155,12 +157,20 @@ export class LiveManager {
     } catch {}
   }
 
+  /** Evento da live no registro da conta (falha no registro nunca atrapalha a live). */
+  ev(rt, text) {
+    try {
+      this.onEvent?.(rt.accountId, 'live', `${rt.item.platform}/${rt.item.channel}: ${text}`);
+    } catch {}
+  }
+
   openRun(k, accountId, item) {
     this.sessionFor(accountId);
     const view = new WebContentsView({ webPreferences: webPrefsForAccount(accountId) });
     view.setBackgroundColor('#0f1115');
     const rt = { key: k, accountId, item, view, watch: new LiveWatch(this.t), where: null, lastInputAt: 0, reloadedAt: this.now(), ramMB: null, cpu: null };
     this.runs.set(k, rt);
+    this.ev(rt, 'aberta');
     const wc = view.webContents;
     // live não abre popup nenhum (login é pela janela própria do botão "Entrar")
     hardenAccountContents(wc, { mayOpenPopup: () => false, accountName: () => '' });
@@ -168,7 +178,8 @@ export class LiveManager {
     wc.on('input-event', (_e, input) => {
       if (input?.type === 'mouseDown' || input?.type === 'keyDown' || input?.type === 'rawKeyDown') rt.lastInputAt = this.now();
     });
-    wc.on('render-process-gone', () => {
+    wc.on('render-process-gone', (_e, d) => {
+      this.ev(rt, `a página caiu (${d?.reason ?? '?'}): recarregando em 5 s`);
       rt.watch.reset();
       setTimeout(() => this.runs.get(k) === rt && !wc.isDestroyed() && wc.reload(), 5_000).unref?.();
     });
@@ -267,16 +278,29 @@ export class LiveManager {
           if (here?.toLowerCase() !== channel.toLowerCase() && !wc.isLoading() && now - rt.lastInputAt >= this.t.returnAfterInputMs) {
             // raid ou clique levou a página para outro canal e ninguém mexe nela: volta ao canal certo
             rt.watch.reset();
+            this.ev(rt, 'a página saiu do canal (raid?): voltando');
             wc.loadURL(this.urlOf(rt.item)).catch(() => {});
             return;
           }
           // a sonda pode nunca responder (página trocando de documento): espera no máximo PROBE_TIMEOUT_MS
-          const sample = cleanProbe(await withTimeout(probeLive(wc), Math.min(PROBE_TIMEOUT_MS, this.t.sampleMs)));
+          const raw = await withTimeout(probeLive(wc), Math.min(PROBE_TIMEOUT_MS, this.t.sampleMs));
+          const sample = cleanProbe(raw);
           if (this.runs.get(rt.key) !== rt) return;
           const memo = this.memo.get(rt.key) ?? {};
           if (sample.points !== null) memo.points = sample.points;
           if (sample.login !== null) this.logins.set(`${rt.accountId}|${platform}`, sample.login);
+          const before = rt.watch.state;
           const state = rt.watch.observe(sample);
+          const stopped = Math.round((this.t.offlineSamples * this.t.sampleMs) / 1000);
+          if (rt.watch.reload) {
+            // 1.3.4: parada há N amostras: recarrega uma vez antes de dar como encerrada
+            this.ev(rt, `vídeo sem andar há ${stopped} s (${sampleIssue(raw)}): recarregando a página`);
+            wc.loadURL(this.urlOf(rt.item)).catch(() => {});
+          } else if (state !== before) {
+            if (state === 'ao-vivo') this.ev(rt, 'ao vivo (vídeo andando)');
+            else if (state === 'trocando') this.ev(rt, `travou (${sampleIssue(raw)}): conferindo`);
+            else if (state === 'encerrada') this.ev(rt, `encerrada (${sampleIssue(raw)} há ${stopped} s, mesmo depois de recarregar): confere de novo em ${Math.round(this.recheckMs() / 60_000) || 1} min`);
+          }
           if (state === 'ao-vivo') memo.ended = false;
           if (state === 'encerrada') {
             // descarrega e reconfere depois; a de cima só toma a vaga de volta depois de preemptAt
@@ -303,6 +327,7 @@ export class LiveManager {
       if (limit && rt.ramMB > limit && now - rt.reloadedAt >= this.t.memReloadMs && !this.paused) {
         rt.reloadedAt = now;
         rt.watch.reset();
+        this.ev(rt, `RAM em ${Math.round(rt.ramMB)} MB (limite ${limit} MB): recarregando`);
         const wc = rt.view.webContents;
         if (!wc.isDestroyed()) wc.loadURL(this.urlOf(rt.item)).catch(() => {});
       }
