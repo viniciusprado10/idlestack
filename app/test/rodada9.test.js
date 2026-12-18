@@ -207,7 +207,9 @@ describe('avisos no celular via ntfy (S36)', () => {
     expect(sanitizePhone({ enabled: true, topic: 'x' }).enabled).toBe(false);
     const ev = { crashed: true, frozen: true, offline: false, 'gave-up': true, up: true };
     const phone = { enabled: true, server: 'https://ntfy.sh', topic: 'idlex-12345678', hideNames: true, events: ev };
-    expect(validate('settings:update', { phone })).toEqual({ phone });
+    expect(validate('settings:update', { phone })).toEqual({ phone: { ...phone, events: { ...ev, reloaded: true } } }); // 1.3.6: aviso novo ausente = ligado
+    expect(validate('settings:update', { phone: { ...phone, events: { ...ev, reloaded: false } } }).phone.events.reloaded).toBe(false);
+    expect(() => validate('settings:update', { phone: { ...phone, events: { ...ev, reloaded: 'sim' } } })).toThrow(/reloaded/);
     expect(() => validate('settings:update', { phone: { ...phone, topic: '' } })).toThrow(/tópico/);
     expect(validate('settings:update', { phone: { ...phone, enabled: false, topic: '' } }).phone.topic).toBe('');
     expect(() => validate('settings:update', { phone: { ...phone, server: 'http://ntfy.sh' } })).toThrow(/servidor/);

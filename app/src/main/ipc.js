@@ -334,7 +334,8 @@ function phoneSettings(v) {
     server: serverOf(p.server),
     topic: p.topic === '' && p.enabled === false ? '' : topicOf(p.topic),
     hideNames: bool(p.hideNames, 'phone.hideNames'),
-    events: Object.fromEntries(NTFY_EVENTS.map((e) => [e, bool(ev[e], `phone.events.${e}`)])),
+    // 1.3.6: aviso novo ("reloaded") ausente = ligado (formulário/backup de antes)
+    events: Object.fromEntries(NTFY_EVENTS.map((e) => [e, e === 'reloaded' && ev[e] === undefined ? true : bool(ev[e], `phone.events.${e}`)])),
   };
   return out;
 }

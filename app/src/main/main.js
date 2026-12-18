@@ -1309,8 +1309,8 @@ function showContextMenu(wc, id, params) {
     alwaysNormal: acc.kind === 'live' ? null : acc.alwaysNormal === true,
     extensions: extensionPagesFor(id),
     actions: {
-      back: () => !wc.isDestroyed() && nav.goBack(),
-      forward: () => !wc.isDestroyed() && nav.goForward(),
+      back: () => !wc.isDestroyed() && (accounts.expectNavigation(id), nav.goBack()),
+      forward: () => !wc.isDestroyed() && (accounts.expectNavigation(id), nav.goForward()),
       reload: () => accounts.reload(id),
       copy: (text) => clipboard.writeText(String(text ?? '')),
       toggleMute: () => {
@@ -1496,6 +1496,11 @@ app.whenReady().then(() => {
       logEvent(id, type, detail); // 1.3.2: registro de eventos por conta
       // 1.3.3: conexão do jogo caindo em ciclo no Modo jogo → a conta para de congelar
       if (type === 'conexao' || type === 'conexao-erro') gameMode?.noteConnection(id);
+      // 1.3.6: o jogo recarregou a página sozinho (desconexão) → aviso do Windows e do celular
+      if (type === 'recarregou-sozinha' && !isPaused()) {
+        alerts.noteEvent(id, 'reloaded');
+        scheduleAlertFlush();
+      }
     },
   });
   if (START_HIDDEN) accounts.park(); // as contas já nascem estacionadas

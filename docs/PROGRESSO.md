@@ -1,5 +1,28 @@
 # Progresso — quadro do agente mestre
 
+## Versão 1.3.6 — 2026-12-18 (o jogo recarregou sozinho: aviso; Evo Assistente 1.0)
+
+**Pedido**: a extensão do Digimon "não funciona pra nada"; quando o jogo recarrega, ele sai da Tela de descanso.
+Queria que ela voltasse para uma caçada e ligasse o Descansar. Voltar à caçada sozinho (trocar de zona e ligar o
+Auto-Farm sem clique) vai contra os termos do jogo (bots, seção 10); o usuário escolheu ficar só com o descanso e
+que o IdleStack avise a desconexão.
+
+**Feito**
+1. `accounts.js`: `selfReload` — carregamento da página sem o IdleStack pedir (`rt.expectNav` marcado ao abrir,
+   Recarregar, tentar de novo, reabrir após queda, trocar o endereço, voltar/avançar) e sem clique/tecla nos
+   últimos 5 s = o jogo recarregou sozinho → evento `recarregou-sozinha` no registro.
+2. `alerts.js`: `noteEvent(id, 'reloaded')` (acontecimento pontual: não muda o estado, não gera "voltou", repete
+   respeitando o intervalo); aviso "<conta>: o jogo recarregou sozinho". `notify-ntfy.js`: chave `reloaded` no
+   celular (ligada por padrão; formulário antigo sem a chave continua válido).
+3. Extensão `extensoes/evo-assistente` 1.0.0 reescrita: um arquivo (`src/descanso.js`), sem permissões. O jogo
+   publica `window.__eiwVideo.descanso()` no seu modo `?video` (a mesma função do botão Descansar; o modo não muda
+   mais nada — conferido no código público do jogo). A extensão põe `?video` no endereço sem recarregar e chama
+   `descanso(true)` 8 s depois de o mundo carregar, uma vez por carregamento, e não se houve clique/tecla real nos
+   últimos 2 min. Painel, caçadas, mercado e wiki saíram (com os testes deles).
+4. Testes: `test/recarga-sozinha.test.js`, `test/ext-evo-descanso.test.js`, `e2e/ext-evo-descanso.spec.js`
+   (jogo falso: descanso liga, recarga do jogo avisa, Recarregar do IdleStack não).
+
+
 ## Versão 1.3.5 — 2026-12-17 (contador de lives por conta)
 
 **Pedido**: ver, sem abrir a janela Lives, quantas lives cada jogo tem configuradas, abertas e de fato ao vivo

@@ -19,7 +19,10 @@ const DOWN_TEXT = Object.freeze({
   crashed: { title: 'caiu', body: 'A página do jogo caiu. O IdleStack reabre sozinho.' },
   frozen: { title: 'travou', body: 'O jogo parou de responder.' },
   'gave-up': { title: 'parou', body: 'A conta caiu muitas vezes e o IdleStack parou de tentar. Recarregue a conta.' },
+  reloaded: { title: 'o jogo recarregou sozinho', body: 'O jogo recarregou a página sozinho, em geral porque perdeu a conexão com o servidor. Confira se voltou para a caçada.' },
 });
+/** 1.3.6: avisos de um acontecimento só (não são um estado da conta): cada um vale, respeitando o intervalo. */
+export const ONE_SHOT = Object.freeze(['reloaded']);
 
 export function alertsSettings(config) {
   const a = config?.alerts;
@@ -96,8 +99,20 @@ export class AlertTracker {
     for (const id of [...this.notified.keys()]) if (!(config?.accounts ?? []).some((a) => a.id === id)) this.notified.delete(id);
   }
 
+  /**
+   * 1.3.6: acontecimento pontual (ex.: 'reloaded', o jogo recarregou sozinho) numa conta ligada. Não muda o estado
+   * conhecido; entra na fila como queda (sem passar por cima de uma queda de verdade já na fila).
+   */
+  noteEvent(id, status, now = Date.now()) {
+    if (!ONE_SHOT.includes(status)) return;
+    const queued = this.queue.get(id);
+    if (queued?.kind === 'down' && !ONE_SHOT.includes(queued.status)) return;
+    this.queue.set(id, { kind: 'down', status, at: queued?.at ?? now });
+  }
+
   /** O evento ainda vale e não repete o último aviso? */
   worth(id, ev) {
+    if (ONE_SHOT.includes(ev.status)) return true;
     const last = this.notified.get(id);
     if (ev.kind === 'up') return last?.kind === 'down';
     return !(last?.kind === 'down' && last.status === ev.status);

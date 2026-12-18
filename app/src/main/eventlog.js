@@ -25,6 +25,7 @@ export const EVENT_LABEL = Object.freeze({
   travou: 'Página travou',
   voltou: 'Página voltou a responder',
   recarregar: 'Recarregada por você',
+  'recarregou-sozinha': 'O jogo recarregou a página sozinho (desconexão?)',
   reiniciada: 'Reiniciada (processo novo)',
   otimizada: 'Otimização',
   conexao: 'Jogo abriu conexão com o servidor',

@@ -30,6 +30,16 @@ export function paintsOff(acc) {
 
 /** Entradas que contam como gesto do usuário (popups, M2 da rodada 5). */
 const USER_GESTURES = new Set(['mouseDown', 'rawKeyDown', 'keyDown']);
+/** 1.3.6: carregamento logo depois de um clique/tecla na conta é do jogador (entrar, sair, link), não do jogo. */
+export const SELF_RELOAD_INPUT_MS = 5_000;
+
+/**
+ * 1.3.6: a página carregou de novo sem o IdleStack pedir (abrir, Recarregar, tentar de novo, voltar/avançar) e sem
+ * clique/tecla recente na conta = o próprio jogo recarregou (em geral porque perdeu a conexão com o servidor).
+ */
+export function selfReload({ expected, lastInputAt = 0, now = Date.now(), live = false }) {
+  return !expected && !live && now - lastInputAt >= SELF_RELOAD_INPUT_MS;
+}
 
 export class AccountManager {
   /**
@@ -204,6 +214,7 @@ export class AccountManager {
     this.applyAudio(rt, this.getConfig());
     this.restoreBounds(rt);
     if (this.parked) this.present(rt);
+    rt.expectNav = true; // 1.3.6: o primeiro carregamento é pedido pelo IdleStack
     const load = () => view.webContents.loadURL(url).catch(() => {}); // falhas tratadas em did-fail-load
     if (this.prepare) {
       // extensões ligadas na conta entram na sessão ANTES de a página abrir (content scripts de document_start)
@@ -395,7 +406,10 @@ export class AccountManager {
     this.applyAudio(rt, this.getConfig());
     this.applyZoom(rt);
     if (this.parked) this.present(rt); // "Rodar sempre normal" mudou: volta/para de desenhar no Modo jogo
-    if (urlChanged) rt.view.webContents.loadURL(acc.url).catch(() => {});
+    if (urlChanged) {
+      rt.expectNav = true;
+      rt.view.webContents.loadURL(acc.url).catch(() => {});
+    }
   }
 
   /** Reaplica o som efetivo em todas as contas ligadas (mudou foco, modo de som ou alguma conta). */
@@ -440,7 +454,14 @@ export class AccountManager {
     if (!rt) return;
     rt.attempt = 0;
     this.ev(id, 'recarregar');
+    rt.expectNav = true;
     rt.view.webContents.reload();
+  }
+
+  /** O IdleStack vai navegar a conta (voltar/avançar do menu): não é recarga do jogo. */
+  expectNavigation(id) {
+    const rt = this.runtimes.get(id);
+    if (rt) rt.expectNav = true;
   }
 
   /** bounds: { [id]: {x,y,width,height} }. Contas sem retângulo ficam invisíveis (mas seguem rodando). */
@@ -677,6 +698,11 @@ export class AccountManager {
       setOrigin(url);
       rt.lastPath = pathOf(url);
       this.ev(id, 'carregou', `${rt.lastPath}${code >= 400 ? ` (HTTP ${code})` : ''}`);
+      const expected = rt.expectNav === true;
+      rt.expectNav = false;
+      if (selfReload({ expected, lastInputAt: rt.lastInputAt ?? 0, now: Date.now(), live: Boolean(rt.live) })) {
+        this.ev(id, 'recarregou-sozinha', rt.lastPath); // 1.3.6: o main avisa (Windows e celular)
+      }
     });
     wc.on('did-navigate-in-page', (_e, url, isMainFrame) => {
       if (!isMainFrame) return;
@@ -721,7 +747,10 @@ export class AccountManager {
       this.ev(id, 'falha-carregar', `${desc} (${code})`);
       const delay = retryDelay(rt.attempt++);
       this.setStatus(rt, 'offline', `${desc} — nova tentativa em ${delay / 1000}s`);
-      this.later(rt, delay, () => wc.loadURL(rt.live ? rt.live.homeUrl() : rt.acc.url).catch(() => {}));
+      this.later(rt, delay, () => {
+        rt.expectNav = true;
+        wc.loadURL(rt.live ? rt.live.homeUrl() : rt.acc.url).catch(() => {});
+      });
     });
     wc.on('render-process-gone', (_e, details) => {
       if (details.reason === 'clean-exit') return;
@@ -733,7 +762,10 @@ export class AccountManager {
         return;
       }
       this.setStatus(rt, 'crashed', details.reason);
-      this.later(rt, retryDelay(rt.attempt++), () => wc.reload());
+      this.later(rt, retryDelay(rt.attempt++), () => {
+        rt.expectNav = true;
+        wc.reload();
+      });
     });
     let frozenTimer = null;
     wc.on('unresponsive', () => {

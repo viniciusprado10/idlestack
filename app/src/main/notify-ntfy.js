@@ -10,7 +10,7 @@ import crypto from 'node:crypto';
 
 export const NTFY_DEFAULT_SERVER = 'https://ntfy.sh';
 export const TOPIC_RE = /^[A-Za-z0-9_-]{8,64}$/;
-export const NTFY_EVENTS = Object.freeze(['crashed', 'frozen', 'offline', 'gave-up', 'up']);
+export const NTFY_EVENTS = Object.freeze(['crashed', 'frozen', 'offline', 'gave-up', 'reloaded', 'up']);
 export const NTFY_LIMITS = Object.freeze({ timeoutMs: 10_000, perKeyMs: 5 * 60_000, perHour: 30, testGapMs: 10_000 });
 const TOPIC_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
 
@@ -77,6 +77,7 @@ const PHONE_TEXT = Object.freeze({
   frozen: { what: 'travou', body: 'O jogo parou de responder.', tags: 'warning', priority: 'high' },
   offline: { what: 'sem conexão', body: 'A página do jogo não carregou. O IdleStack tenta de novo sozinho.', tags: 'warning', priority: 'high' },
   'gave-up': { what: 'parou', body: 'A conta caiu muitas vezes e o IdleStack parou de tentar.', tags: 'rotating_light', priority: 'urgent' },
+  reloaded: { what: 'recarregou sozinho', body: 'O jogo recarregou a página sozinho (provável desconexão do servidor).', tags: 'warning', priority: 'high' },
   up: { what: 'voltou', body: 'A conta está online de novo.', tags: 'white_check_mark', priority: 'default' },
 });
 

@@ -27,7 +27,8 @@ Código aberto, sem telemetria: além do tráfego dos próprios jogos, só consu
 - **Pausar tudo** (botão, menu da bandeja ou **Ctrl+Shift+P**): fecha os jogos sem desligar as contas, para liberar o
   PC; **Retomar** abre tudo de novo.
 - **Alertas** do Windows quando uma conta cai, trava ou fica sem conexão (e quando volta), com ícone de atenção na
-  bandeja.
+  bandeja, e quando **o próprio jogo recarrega a página sozinho** (em geral, desconexão do servidor). Recargas que
+  o IdleStack faz (abrir, Recarregar, tentar de novo) ou logo depois de um clique/tecla seu não avisam.
 - **Backup** das configurações (contas, grupos, layout) **sem credenciais**: logins e cookies nunca vão no arquivo.
 - **Extensões do Chrome (MV3) por conta**: pela Chrome Web Store (link ou ID), arquivo `.crx` ou pasta
   descompactada. Extensão de pasta é **atualizada automaticamente** quando a pasta muda (pede revisão se passar a pedir
@@ -94,10 +95,11 @@ para você revisar; nada é atualizado sozinho.
 
 ## Evo Assistente
 
-Extensão própria, incluída neste repositório, para o Evolution Idle World: painel na página com seus Digimons,
-sugestão de caçadas/áreas por nível, atributo e elemento, e ações **só com o seu clique** (ex.: "Ir e farmar"
-usando o Auto-Farm do próprio jogo). Funciona no IdleStack e no Chrome. Instale pela opção **Pasta…** apontando
-para `extensoes/evo-assistente`. Detalhes, limites e o aviso sobre os termos do jogo em
+Extensão própria, incluída neste repositório, para o Evolution Idle World. Desde a 1.0.0 faz **uma coisa só**:
+quando o jogo carrega de novo (recarregou sozinho ou o IdleStack reabriu a conta), liga a **Tela de descanso do
+próprio jogo** (para de desenhar; o Auto-Farm continua), a menos que você esteja usando a conta. Não troca de zona,
+não liga Auto-Farm, não clica. Funciona no IdleStack e no Chrome. Instale pela opção **Pasta…** apontando para
+`extensoes/evo-assistente`. Detalhes, limites e o aviso sobre os termos do jogo em
 [extensoes/evo-assistente/README.md](extensoes/evo-assistente/README.md).
 
 ## Grátis, sem anúncios e sem coleta de dados
@@ -238,7 +240,7 @@ endereços são guardados sem a parte depois do `?` (onde os sites costumam pôr
 ## Avisos no celular (ntfy)
 
 O IdleStack pode mandar para o celular os mesmos avisos do Windows (conta caiu, travou, ficou sem conexão, parou de
-tentar, voltou), pelo app gratuito e de código aberto [ntfy](https://ntfy.sh). Em ⚙ Configurações →
+tentar, o jogo recarregou sozinho, voltou), pelo app gratuito e de código aberto [ntfy](https://ntfy.sh). Em ⚙ Configurações →
 **📱 Avisos no celular (ntfy)**:
 
 1. Instale o app **ntfy** no celular (Android: Google Play ou F-Droid; iPhone: App Store).

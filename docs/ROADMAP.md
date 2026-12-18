@@ -63,7 +63,7 @@ Base: inventário de 53 funcionalidades comuns em decks multi-conta — 13 essen
 ## Fase 4 — Extensões próprias de automação (Chrome + deck)
 
 - [ ] Kit base MV3 compartilhado: content script ISOLATED, `storage.local`, `runtime` para mensagens, popup/opções; sem `windows`, `sidePanel`, `notifications`, código remoto — dev-extensoes
-- [x] Evo Assistente (Evolution Idle): painel de Digimons, rota por atributo/nível, "Ir e farmar" com Auto-Farm oficial, avaliador de mercado — falta validar no jogo real
+- [x] Evo Assistente (Evolution Idle): painel de Digimons, rota por atributo/nível, "Ir e farmar" com Auto-Farm oficial, avaliador de mercado — substituído na 1.3.6 (extensão 1.0.0: só religa a Tela de descanso)
 - [ ] Primeira extensão para um jogo escolhido pelo usuário: ações com ritmo humano, liga/desliga por conta, registro do que fez (S25) — dev-extensoes
 - [ ] Testes com páginas falsas do jogo em 127.0.0.1 — qa-testes
 
@@ -156,3 +156,10 @@ modo "Leve" (shared texture), clique automático do bônus da Twitch/Kick (termo
 - [x] Selo 📺 configuradas/abertas/ao vivo em cada conta de jogo com lives; clique abre a janela Lives nela
 - [x] Total no botão 📺 Lives
 - [x] Release 1.3.5
+
+## Versão 1.3.6 — Aviso de recarga do jogo e Evo Assistente 1.0
+
+- [x] Aviso (Windows e celular) e registro quando o jogo recarrega a página sozinho
+- [x] Evo Assistente 1.0.0: só religa a Tela de descanso do jogo ao carregar (sem painel, caçadas nem mercado)
+- [ ] Conferir no jogo real que o descanso liga depois de uma recarga
+- [x] Release 1.3.6
