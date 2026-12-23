@@ -1,5 +1,26 @@
 # Progresso — quadro do agente mestre
 
+## Versão 1.3.7 — 2026-12-22 (lives "encerradas" com o canal no ar)
+
+**Pedido**: as lives continuam aparecendo como encerradas sem ter acabado; fechando e abrindo à mão, a live está no ar.
+
+**O que o registro mostrou**: lives diferentes paravam no mesmo instante, muitas vezes logo depois de o jogo carregar
+ou recarregar, com o vídeo existindo mas sem dados decodificados. O processo de GPU do app passava de 100% de um
+núcleo.
+
+**Causa (reproduzida)**: o vídeo era decodificado no processo de GPU, um só para o app inteiro. Com 5 páginas
+desenhando pesado, 3 lives reais da Twitch pararam em ~5 s e não voltaram, nem depois de recarregar. Esconder as
+lives não resolve. Com a decodificação dentro da página, as mesmas 3 lives andaram sem parar sob a mesma carga.
+
+**Feito**
+1. `main.js`: `disable-accelerated-video-decode` (o vídeo é decodificado no processo da própria página). Vale para
+   todas as páginas do app; custa um pouco de CPU por live.
+2. Sonda (`live.js`): `air` = a página da Twitch mostra o canal no ar, offline, ou não dá para saber (na Kick, sempre
+   "não sei"). Só a existência do elemento, nenhum texto.
+3. `LiveWatch`: canal no ar com o player parado nunca é encerrado (recarrega de novo com espera crescente, até 4 min);
+   canal offline encerra sem recarregar e não conta como "ao vivo" quando a Twitch reprisa um vídeo antigo.
+4. Testes: `test/lives.test.js`, `test/live.test.js` e `e2e/lives-janela.spec.js` (player parado no ar, reprise).
+
 ## Versão 1.3.6 — 2026-12-18 (o jogo recarregou sozinho: aviso; Evo Assistente 1.0)
 
 **Pedido**: a extensão do Digimon "não funciona pra nada"; quando o jogo recarrega, ele sai da Tela de descanso.

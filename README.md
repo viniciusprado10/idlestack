@@ -207,7 +207,9 @@ A janela de Lives tem:
   funcionam normalmente.
 
 Live com o vídeo parado por ~1 min é **recarregada uma vez** (o player da Twitch às vezes trava); só se continuar
-parada mais ~1 min ela é dada como encerrada, descarregada e reconferida a cada 5 min (ajustável). O que acontece
+parada mais ~1 min ela é dada como encerrada, descarregada e reconferida a cada 5 min (ajustável). Na Twitch, se a
+página mostra o canal **no ar**, a live nunca é dada como encerrada: ela fica aberta e é recarregada até o vídeo
+voltar; e a reprise que a Twitch toca num canal offline não conta como ao vivo (1.3.7). O que acontece
 com cada live (abriu, ao vivo, travou, recarregou, encerrou e por quê) aparece no 📜 Registro de eventos da conta de
 jogo. Depois de
 uma raid, a página volta ao canal certo se ninguém mexer nela por 2 min. Sem som por padrão; as lives ficam numa

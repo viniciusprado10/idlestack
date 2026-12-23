@@ -48,6 +48,12 @@ describe('canais', () => {
     expect(run([v(640, 360, true, 1), v(1280, 720, true, 9)])).toMatchObject({ video: true, playing: false, t: 9 }); // nenhum tocando: o maior
     expect(run([])).toMatchObject({ video: false, playing: false });
   });
+  it('1.3.7: a sonda diz se o canal está no ar, offline ou se não dá para saber', () => {
+    const run = (sel) => new Function('document', `return ${LIVE_PROBE}`)({ querySelectorAll: () => [], querySelector: (s) => (sel && s.includes(sel) ? { textContent: '' } : null) }).air;
+    expect(run('animated-channel-viewers-count')).toBe(true);
+    expect(run('channel-status-info--offline')).toBe(false);
+    expect(run(null)).toBe(null);
+  });
   it('rótulo da célula', () => {
     expect(liveCellLabel({ channel: 'abc', state: 'ao-vivo' })).toBe('📺 abc · ao vivo');
     expect(liveCellLabel(null)).toBe('');

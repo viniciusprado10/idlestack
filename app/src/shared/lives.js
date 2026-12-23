@@ -324,6 +324,9 @@ export function planLives({ accounts, open = new Set(), memo = new Map(), now = 
  * Acompanhamento de uma live aberta pela sonda: "ao vivo" = vídeo tocando e o tempo dele andou desde a amostra
  * anterior. 1.3.4: N amostras sem andar → primeiro RECARREGA a página uma vez (`reload` fica true: player da Twitch
  * travado volta assim); só se continuar parada mais N amostras é encerrada. Live travada não é dada como encerrada.
+ * 1.3.7: com a página dizendo se o canal está no ar (`air`): no ar e parada → nunca encerrada, recarrega de novo com
+ * espera crescente (N, N, 2N, 4N amostras); offline → não é "ao vivo" mesmo com vídeo andando (a Twitch reprisa um
+ * vídeo antigo na página do canal offline) e encerra sem recarregar. Sem essa informação (null), vale a regra acima.
  */
 export class LiveWatch {
   constructor(timings = LIVES_TIMINGS) {
@@ -335,30 +338,31 @@ export class LiveWatch {
     this.state = 'trocando';
     this.stalls = 0;
     this.lastT = null;
-    this.retried = false;
+    this.tries = 0; // recargas seguidas sem o vídeo voltar
     this.reload = false;
   }
 
   /** → 'ao-vivo' | 'trocando' | 'encerrada' */
   observe(sample) {
     const s = cleanSample(sample);
-    const advancing = s.playing && this.lastT !== null && s.t > this.lastT + 0.1;
+    const air = cleanAir(sample?.air);
+    const advancing = air !== false && s.playing && this.lastT !== null && s.t > this.lastT + 0.1;
     this.lastT = s.playing ? s.t : null;
     this.reload = false;
     if (advancing) {
       this.stalls = 0;
-      this.retried = false;
+      this.tries = 0;
       this.state = 'ao-vivo';
     } else if (++this.stalls >= this.t.offlineSamples) {
-      if (!this.retried) {
-        // parada: recarrega a página uma vez antes de desistir
-        this.retried = true;
+      if (air === true ? this.stalls >= this.t.offlineSamples * 2 ** Math.min(2, Math.max(0, this.tries - 1)) : air === null && !this.tries) {
+        // parada: recarrega a página (uma vez se não dá para saber se o canal está no ar; no ar, até voltar)
+        this.tries++;
         this.reload = true;
         this.stalls = 0;
         this.lastT = null;
         this.state = 'trocando';
       } else {
-        this.state = 'encerrada';
+        this.state = air === true ? 'trocando' : 'encerrada';
       }
     } else if (this.state === 'ao-vivo' && this.stalls >= 2) {
       this.state = 'trocando'; // travou: ainda conferindo
@@ -370,6 +374,7 @@ export class LiveWatch {
 /** Por que a amostra não mostra o vídeo andando (texto do registro de eventos). `raw` = resposta crua da sonda. */
 export function sampleIssue(raw) {
   if (!raw || typeof raw !== 'object') return 'a página não respondeu';
+  if (raw.air === false) return 'canal offline';
   if (raw.video !== true) return 'sem vídeo na página';
   if (raw.playing !== true) return 'vídeo pausado ou carregando';
   return 'vídeo parado';
@@ -396,7 +401,13 @@ export function cleanProbe(raw) {
     ...cleanSample(raw),
     points: parsePoints(raw?.points),
     login: raw?.login === true ? true : raw?.login === false ? false : null,
+    air: cleanAir(raw?.air),
   };
+}
+
+/** Canal no ar segundo a página: true, false ou null (não dá para saber). */
+function cleanAir(v) {
+  return v === true || v === false ? v : null;
 }
 
 export function formatPoints(n) {
@@ -410,7 +421,7 @@ export function liveStateInfo(state, { recheckMin = LIVES_DEFAULTS.recheckMin } 
     case 'ao-vivo':
       return { label: 'ao vivo', detail: 'Ao vivo: a página está aberta e o vídeo está andando.' };
     case 'trocando':
-      return { label: 'conferindo…', detail: 'Conferindo: abrindo o canal para ver se está ao vivo.' };
+      return { label: 'conferindo…', detail: 'Conferindo: abrindo o canal ou esperando o vídeo voltar a andar.' };
     case 'encerrada':
       return { label: 'encerrada', detail: `Encerrada: volta sozinha quando o canal entrar ao vivo (confere a cada ${recheckMin} min).` };
     case 'reserva':

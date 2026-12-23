@@ -292,14 +292,15 @@ export class LiveManager {
           const before = rt.watch.state;
           const state = rt.watch.observe(sample);
           const stopped = Math.round((this.t.offlineSamples * this.t.sampleMs) / 1000);
+          const onAir = sample.air === true ? ', canal no ar' : '';
           if (rt.watch.reload) {
-            // 1.3.4: parada há N amostras: recarrega uma vez antes de dar como encerrada
-            this.ev(rt, `vídeo sem andar há ${stopped} s (${sampleIssue(raw)}): recarregando a página`);
+            // 1.3.4: parada há N amostras: recarrega antes de dar como encerrada (1.3.7: no ar, insiste sem encerrar)
+            this.ev(rt, `vídeo sem andar há ${stopped} s (${sampleIssue(raw)}${onAir}): recarregando a página`);
             wc.loadURL(this.urlOf(rt.item)).catch(() => {});
           } else if (state !== before) {
             if (state === 'ao-vivo') this.ev(rt, 'ao vivo (vídeo andando)');
-            else if (state === 'trocando') this.ev(rt, `travou (${sampleIssue(raw)}): conferindo`);
-            else if (state === 'encerrada') this.ev(rt, `encerrada (${sampleIssue(raw)} há ${stopped} s, mesmo depois de recarregar): confere de novo em ${Math.round(this.recheckMs() / 60_000) || 1} min`);
+            else if (state === 'trocando') this.ev(rt, `travou (${sampleIssue(raw)}${onAir}): conferindo`);
+            else if (state === 'encerrada') this.ev(rt, `encerrada (${sampleIssue(raw)} há ${stopped} s${rt.watch.tries ? ', mesmo depois de recarregar' : ''}): confere de novo em ${Math.round(this.recheckMs() / 60_000) || 1} min`);
           }
           if (state === 'ao-vivo') memo.ended = false;
           if (state === 'encerrada') {

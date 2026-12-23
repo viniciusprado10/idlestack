@@ -127,7 +127,7 @@ describe('canais por plataforma', () => {
     expect(L.parsePoints('2M')).toBe(2_000_000);
     expect(L.parsePoints('abc')).toBe(null);
     expect(L.parsePoints('1'.repeat(20))).toBe(null);
-    expect(L.cleanProbe({ video: true, playing: true, t: 3, points: '1.500', login: 'sim' })).toEqual({ video: true, playing: true, t: 3, points: 1500, login: null });
+    expect(L.cleanProbe({ video: true, playing: true, t: 3, points: '1.500', login: 'sim' })).toEqual({ video: true, playing: true, t: 3, points: 1500, login: null, air: null });
   });
 });
 
@@ -256,6 +256,34 @@ describe('plano: limite, Ordem e reserva, encerradas', () => {
     w.observe({ video: true, playing: false, t: 3 });
     expect(w.reload).toBe(true); // travou de novo mais tarde: recarrega de novo antes de desistir
     expect(w.state).toBe('trocando');
+  });
+  it('1.3.7: canal no ar com o player parado nunca é encerrado: recarrega de novo com espera crescente', () => {
+    const w = new L.LiveWatch({ offlineSamples: 2 });
+    const reloads = [];
+    for (let i = 1; i <= 30; i++) {
+      expect(w.observe({ video: true, playing: false, t: 0, air: true })).toBe('trocando');
+      if (w.reload) reloads.push(i);
+    }
+    expect(reloads).toEqual([2, 4, 8, 16, 24]); // 2, 2, 4, 8, 8 amostras: não fica recarregando sem parar
+    w.observe({ video: true, playing: true, t: 1, air: true });
+    expect(w.observe({ video: true, playing: true, t: 2, air: true })).toBe('ao-vivo');
+    // depois a live acaba de verdade
+    w.observe({ video: false, air: false });
+    expect(w.observe({ video: false, air: false })).toBe('encerrada');
+    expect(w.reload).toBe(false);
+  });
+  it('1.3.7: canal offline reprisando um vídeo antigo não conta como ao vivo e encerra sem recarregar', () => {
+    const w = new L.LiveWatch({ offlineSamples: 3 });
+    expect(w.observe({ video: true, playing: true, t: 1, air: false })).toBe('trocando');
+    expect(w.observe({ video: true, playing: true, t: 9, air: false })).toBe('trocando');
+    expect(w.observe({ video: true, playing: true, t: 20, air: false })).toBe('encerrada');
+    expect(w.reload).toBe(false);
+    expect(L.sampleIssue({ video: true, playing: true, air: false })).toBe('canal offline');
+    expect(L.cleanProbe({ air: 'sim' }).air).toBe(null);
+    expect(L.cleanProbe({ air: false }).air).toBe(false);
+  });
+  it('1.3.7: o vídeo não depende do processo de GPU dividido com os jogos', () => {
+    expect(fs.readFileSync(new URL('../src/main/main.js', import.meta.url), 'utf8')).toMatch(/^app\.commandLine\.appendSwitch\('disable-accelerated-video-decode'\);$/m);
   });
   it('1.3.5: contador configuradas/abertas/ao vivo por conta e no total; aba da janela', () => {
     const snap = {

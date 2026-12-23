@@ -101,6 +101,9 @@ if (DEV && process.env.MEU_DECK_USER_DATA) {
 for (const sw of ['disable-renderer-backgrounding', 'disable-backgrounding-occluded-windows', 'disable-background-timer-throttling']) {
   app.commandLine.appendSwitch(sw);
 }
+// 1.3.7: o vídeo é decodificado dentro da página, não no processo de GPU. Esse processo é um só para o app inteiro:
+// com os jogos desenhando pesado ele não dava conta e todas as lives paravam juntas ("encerrada" com o canal no ar).
+app.commandLine.appendSwitch('disable-accelerated-video-decode');
 app.enableSandbox();
 
 if (!app.requestSingleInstanceLock()) {

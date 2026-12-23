@@ -10,9 +10,10 @@ export const LIVE_WORLD_ID = 1077;
 /**
  * Fonte FIXA da sonda (nunca montada com dados): o maior <video> da página e o estado dele; desde a 1.2.0 também o
  * saldo de pontos de canal (só o texto curto de UM elemento conhecido, e só se parecer um número) e se há
- * alguém logado na plataforma (existe o menu do usuário / o botão de entrar). Nada de cookie, armazenamento,
+ * alguém logado na plataforma (existe o menu do usuário / o botão de entrar). 1.3.7: `air` = a página mostra o canal
+ * no ar (existe o contador de espectadores) ou offline (existe o selo de offline); só se o elemento existe. Nada de cookie, armazenamento,
  * token ou outros textos da página; o main saneia tudo (cleanProbe). Seletores das páginas da Twitch e da Kick:
- * se o site mudar, pontos/login ficam "não sei" (null) e a live continua funcionando.
+ * se o site mudar, pontos/login/no ar ficam "não sei" (null) e a live continua funcionando.
  */
 export const LIVE_PROBE = `(() => {
   let best = null;
@@ -31,8 +32,9 @@ export const LIVE_PROBE = `(() => {
   const points = /^[0-9][0-9.,\\s]*(k|K|m|M|mil|mi)?$/.test(raw) ? raw : null;
   const login = first(['[data-a-target="user-menu-toggle"]', '[data-testid="user-menu"]']) ? true
     : first(['[data-a-target="login-button"]', '[data-testid="login-button"]']) ? false : null;
-  if (!best) return { video: false, playing: false, t: 0, points, login };
-  return { video: true, playing: !best.paused && !best.ended && best.readyState >= 2, t: best.currentTime, points, login };
+  const air = first(['[data-a-target="animated-channel-viewers-count"]']) ? true : first(['.channel-status-info--offline']) ? false : null;
+  if (!best) return { video: false, playing: false, t: 0, points, login, air };
+  return { video: true, playing: !best.paused && !best.ended && best.readyState >= 2, t: best.currentTime, points, login, air };
 })()`;
 
 /** Roda a sonda fixa no mundo isolado; null se a página estiver carregando/caída. */

@@ -163,3 +163,10 @@ modo "Leve" (shared texture), clique automático do bônus da Twitch/Kick (termo
 - [x] Evo Assistente 1.0.0: só religa a Tela de descanso do jogo ao carregar (sem painel, caçadas nem mercado)
 - [ ] Conferir no jogo real que o descanso liga depois de uma recarga
 - [x] Release 1.3.6
+
+## Versão 1.3.7 — Lives que não caem com os jogos pesados
+
+- [x] Vídeo decodificado na própria página (não no processo de GPU dividido com os jogos)
+- [x] Canal no ar com o player parado nunca vira "encerrada"; reprise em canal offline não conta como ao vivo
+- [x] Release 1.3.7
+- [ ] Confirmar no uso real, com as contas de jogo abertas

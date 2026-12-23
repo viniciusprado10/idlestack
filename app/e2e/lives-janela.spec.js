@@ -23,6 +23,8 @@ const c = document.querySelector('canvas'); const g = c.getContext('2d'); let n 
 setInterval(() => { g.fillStyle = n++ % 2 ? '#f00' : '#00f'; g.fillRect(0, 0, 64, 36); }, 100);
 const v = document.querySelector('video'); v.srcObject = c.captureStream(10); v.play().catch(() => {});
 </script></body>`;
+// 1.3.7: canal no ar com o player parado (contador de espectadores existe) e canal offline reprisando um vídeo antigo
+const PARADO = '<!doctype html><title>parado</title><body><span data-a-target="animated-channel-viewers-count">9</span><video width="320" height="180"></video></body>';
 const MORTO = '<!doctype html><title>offline</title><body><p>Canal offline</p></body>';
 
 test.beforeAll(async () => {
@@ -32,6 +34,8 @@ test.beforeAll(async () => {
     let body = null;
     if (p === '/jogo') body = '<!doctype html><title>jogo</title><body>jogo</body>';
     else if (m && m[2].startsWith('vivo')) body = vivo(m[1]);
+    else if (m && m[2].startsWith('parado')) body = PARADO;
+    else if (m && m[2].startsWith('reprise')) body = vivo(m[1]).replace('</body>', '<div class="channel-status-info--offline">offline</div></body>');
     else if (m) body = MORTO;
     if (!body) {
       res.writeHead(404);
@@ -174,6 +178,35 @@ test('janela Lives: Twitch e Kick por conta de jogo, limite, reserva, barra, log
     await expect(lw.locator('#lv-placeholder')).toContainText('Pausado');
     await win.evaluate(() => window.deck.resumeAll());
     await expect.poll(async () => (await openUrls()).length, { timeout: 20_000 }).toBeGreaterThan(0);
+  } finally {
+    await app.close();
+  }
+});
+
+test('1.3.7: canal no ar com o player parado continua aberto; reprise em canal offline não conta como ao vivo', async () => {
+  test.setTimeout(60_000);
+  const userData = fs.mkdtempSync(path.join(os.tmpdir(), 'idlestack-e2e-lives3-'));
+  const app = await electron.launch({ args: ['.'], cwd: appDir, env: e2eEnv(userData, { IDLEX_E2E_LIVES_SERVER: base }) });
+  try {
+    expect(await app.evaluate(({ app: a }) => a.commandLine.hasSwitch('disable-accelerated-video-decode'))).toBe(true);
+    const win = await app.firstWindow();
+    await win.waitForFunction(() => typeof window.deck?.getState === 'function');
+    const jogo = await win.evaluate((u) => window.deck.addAccount('Jogo', u), `${base}/jogo`);
+    const lwPromise = app.waitForEvent('window', { predicate: (p) => p.url().includes('lives.html') });
+    await win.click('#btn-lives');
+    const lw = await lwPromise;
+    await lw.waitForFunction(() => typeof window.lives?.getState === 'function');
+    for (const c of ['parado1', 'reprise1']) await lw.evaluate(([id, name]) => window.lives.add(id, 'twitch', name), [jogo.id, c]);
+    const events = async () => (await win.evaluate((id) => window.deck.listEvents(id), jogo.id)).filter((e) => e.type === 'live').map((e) => e.detail);
+    const reloads = async () => (await events()).filter((d) => d.startsWith('twitch/parado1: vídeo sem andar')).length;
+    const count = async (re) => (await events()).filter((d) => re.test(d)).length;
+    await expect.poll(() => count(/^twitch\/reprise1: encerrada \(canal offline há \d+ s\)/), { timeout: 20_000 }).toBeGreaterThan(0);
+    await expect.poll(reloads, { timeout: 25_000 }).toBeGreaterThan(0);
+    await lw.waitForTimeout(3_000);
+    expect(await count(/^twitch\/parado1: encerrada/)).toBe(0);
+    expect(await count(/^twitch\/reprise1: (ao vivo|vídeo sem andar)/)).toBe(0);
+    const items = await app.evaluate((_e, id) => globalThis.__idlexLives.snapshot().accounts[id].items, jogo.id);
+    expect(items['twitch:parado1']).toMatchObject({ state: 'trocando', open: true });
   } finally {
     await app.close();
   }
