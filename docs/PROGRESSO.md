@@ -1,5 +1,20 @@
 # Progresso — quadro do agente mestre
 
+## Versão 1.3.8 — 2026-12-23 (anúncios no registro; "offline (reprise)")
+
+**Pedido**: a 1.3.7 parecia não ter resolvido as lives de Digimon; suspeita dos anúncios.
+
+**O que o registro mostrou**: em 2h20 a z_mtp travou uma vez e voltou sozinha depois da recarga; lo8pzera e
+starkrevenger estavam offline (conferido nas páginas). A Twitch toca a gravação do dia anterior no canal offline, o
+que parece ao vivo. O registro não dizia nada sobre anúncios.
+
+**Feito**
+1. Sonda: `ad` = existe o selo de anúncio do player da Twitch (só a existência do elemento).
+2. Registro: "anúncio na tela" / "anúncio acabou (cerca de N s)"; a linha de travada diz se foi durante um anúncio
+   ou quanto tempo depois dele (até 2 min). Precisão de 15 s; anúncio de reprise não entra.
+3. Janela Lives: "offline" e "offline (reprise)" no lugar de "encerrada" quando a página diz que o canal está offline.
+4. Testes: `test/lives.test.js`, `test/live.test.js`, `e2e/lives-janela.spec.js`.
+
 ## Versão 1.3.7 — 2026-12-22 (lives "encerradas" com o canal no ar)
 
 **Pedido**: as lives continuam aparecendo como encerradas sem ter acabado; fechando e abrindo à mão, a live está no ar.

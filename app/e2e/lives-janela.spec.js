@@ -200,7 +200,9 @@ test('1.3.7: canal no ar com o player parado continua aberto; reprise em canal o
     const events = async () => (await win.evaluate((id) => window.deck.listEvents(id), jogo.id)).filter((e) => e.type === 'live').map((e) => e.detail);
     const reloads = async () => (await events()).filter((d) => d.startsWith('twitch/parado1: vídeo sem andar')).length;
     const count = async (re) => (await events()).filter((d) => re.test(d)).length;
-    await expect.poll(() => count(/^twitch\/reprise1: encerrada \(canal offline há \d+ s\)/), { timeout: 20_000 }).toBeGreaterThan(0);
+    await expect.poll(() => count(/^twitch\/reprise1: encerrada \(canal offline, tocando reprise há \d+ s\)/), { timeout: 20_000 }).toBeGreaterThan(0);
+    // 1.3.8: a janela diz que é reprise (entre uma reconferida e outra)
+    await expect(lw.getByText('offline (reprise)').first()).toBeVisible({ timeout: 15_000 });
     await expect.poll(reloads, { timeout: 25_000 }).toBeGreaterThan(0);
     await lw.waitForTimeout(3_000);
     expect(await count(/^twitch\/parado1: encerrada/)).toBe(0);

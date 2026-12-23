@@ -137,7 +137,7 @@ function renderSide() {
     ...items.map((it, index) => {
       const k = liveKey(it.platform, it.channel);
       const r = rt.items[k] ?? { state: it.enabled ? 'reserva' : 'desligada' };
-      const info = liveStateInfo(r.state, { recheckMin: state.settings.recheckMin });
+      const info = liveStateInfo(r.state, { recheckMin: state.settings.recheckMin, offline: r.offline });
       const extra = [info.label, r.ramMB ? mb(r.ramMB) : null, Number.isFinite(r.points) ? `${formatPoints(r.points)} pts` : null].filter(Boolean).join(' · ');
       const reserveCut = ordered && !cut && r.state === 'reserva';
       if (reserveCut) cut = true;
@@ -226,7 +226,7 @@ function renderMain() {
   const it = selectedItem();
   const rt = runtimeOf(accountId);
   const r = it ? (rt.items[liveKey(it.platform, it.channel)] ?? null) : null;
-  const info = liveStateInfo(r?.state, { recheckMin: state.settings.recheckMin });
+  const info = liveStateInfo(r?.state, { recheckMin: state.settings.recheckMin, offline: r?.offline });
   for (const b of ['#lv-reload', '#lv-mute', '#lv-browser']) $(b).disabled = !it;
   $('#lv-reload').disabled = !r?.open;
   setText($('#lv-mute'), it && !it.muted ? '🔊' : '🔇');

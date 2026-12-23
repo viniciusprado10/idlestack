@@ -127,7 +127,7 @@ describe('canais por plataforma', () => {
     expect(L.parsePoints('2M')).toBe(2_000_000);
     expect(L.parsePoints('abc')).toBe(null);
     expect(L.parsePoints('1'.repeat(20))).toBe(null);
-    expect(L.cleanProbe({ video: true, playing: true, t: 3, points: '1.500', login: 'sim' })).toEqual({ video: true, playing: true, t: 3, points: 1500, login: null, air: null });
+    expect(L.cleanProbe({ video: true, playing: true, t: 3, points: '1.500', login: 'sim' })).toEqual({ video: true, playing: true, t: 3, points: 1500, login: null, air: null, ad: false });
   });
 });
 
@@ -278,7 +278,8 @@ describe('plano: limite, Ordem e reserva, encerradas', () => {
     expect(w.observe({ video: true, playing: true, t: 9, air: false })).toBe('trocando');
     expect(w.observe({ video: true, playing: true, t: 20, air: false })).toBe('encerrada');
     expect(w.reload).toBe(false);
-    expect(L.sampleIssue({ video: true, playing: true, air: false })).toBe('canal offline');
+    expect(L.sampleIssue({ video: true, playing: true, air: false })).toBe('canal offline, tocando reprise');
+    expect(L.sampleIssue({ video: true, playing: false, air: false })).toBe('canal offline');
     expect(L.cleanProbe({ air: 'sim' }).air).toBe(null);
     expect(L.cleanProbe({ air: false }).air).toBe(false);
   });
@@ -320,6 +321,10 @@ describe('plano: limite, Ordem e reserva, encerradas', () => {
   it('textos de estado explicam o que acontece', () => {
     expect(L.liveStateInfo('encerrada', { recheckMin: 7 }).detail).toBe('Encerrada: volta sozinha quando o canal entrar ao vivo (confere a cada 7 min).');
     expect(L.liveStateInfo('reserva').label).toBe('reserva');
+    // 1.3.8: offline e reprise ditos com todas as letras
+    expect(L.liveStateInfo('encerrada', { offline: 'reprise' })).toMatchObject({ label: 'offline (reprise)', detail: expect.stringMatching(/vídeo antigo, não é ao vivo/) });
+    expect(L.liveStateInfo('encerrada', { offline: 'offline' }).label).toBe('offline');
+    expect(L.liveStateInfo('encerrada').label).toBe('encerrada');
   });
 });
 
@@ -460,6 +465,35 @@ describe('LiveManager (electron falso)', () => {
     setNow(1500); // passou o intervalo (retryAt e preemptAt)
     m.reconcile();
     expect([...m.runs.keys()]).toEqual([`${A}|twitch:tw2`, `${A}|twitch:tw1`]);
+  });
+
+  it('1.3.8: anúncios no registro, também na linha da travada; reprise em canal offline marcada', async () => {
+    const events = [];
+    const { m, wc, setNow } = setup([it_('twitch', 'tw1'), it_('twitch', 'tw2')], { onEvent: (...e) => events.push(e) });
+    m.reconcile();
+    const at = async (sec, one, two) => {
+      setNow(sec * 1000);
+      wc('twitch:tw1').sample = one;
+      if (wc('twitch:tw2')) wc('twitch:tw2').sample = two;
+      await m.tick();
+    };
+    await at(0, { ...play(1), air: true, ad: true }, { ...play(1), air: false, ad: true });
+    await at(0.5, { ...play(9), air: true, ad: true }, { ...play(9), air: false, ad: true });
+    expect(m.snapshot().accounts[A].items['twitch:tw2']).toMatchObject({ state: 'encerrada', open: false, offline: 'reprise' });
+    expect(m.snapshot().accounts[A].items['twitch:tw1'].offline).toBe(null);
+    await at(30, { ...play(30), air: true, ad: false }, { ...play(1), air: false });
+    await at(45, { video: true, playing: false, t: 30, air: true, ad: false }, { ...play(2), air: false });
+    await at(60, { video: true, playing: false, t: 30, air: true, ad: false }, { ...play(3), air: false });
+    const texts = events.map(([, , d]) => d);
+    expect(texts.filter((d) => d.startsWith('twitch/tw1: '))).toEqual([
+      'twitch/tw1: aberta',
+      'twitch/tw1: anúncio na tela',
+      'twitch/tw1: ao vivo (vídeo andando)',
+      'twitch/tw1: anúncio acabou (cerca de 30 s)',
+      expect.stringMatching(/^twitch\/tw1: vídeo sem andar há \d+ s \(vídeo pausado ou carregando, canal no ar, anúncio acabou há 30 s\): recarregando a página$/),
+    ]);
+    expect(texts.filter((d) => /tw2: anúncio/.test(d))).toEqual([]); // anúncio da reprise não interessa
+    expect(texts).toContainEqual(expect.stringMatching(/^twitch\/tw2: encerrada \(canal offline, tocando reprise há/));
   });
 
   it('sonda que nunca responde não trava o acompanhamento (conta como "não andou")', async () => {

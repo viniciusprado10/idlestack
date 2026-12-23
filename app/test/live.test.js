@@ -53,6 +53,9 @@ describe('canais', () => {
     expect(run('animated-channel-viewers-count')).toBe(true);
     expect(run('channel-status-info--offline')).toBe(false);
     expect(run(null)).toBe(null);
+    const ad = (sel) => new Function('document', `return ${LIVE_PROBE}`)({ querySelectorAll: () => [], querySelector: (s) => (s.includes(sel) ? {} : null) }).ad;
+    expect(ad('video-ad-label')).toBe(true);
+    expect(ad('nada')).toBe(false);
   });
   it('rótulo da célula', () => {
     expect(liveCellLabel({ channel: 'abc', state: 'ao-vivo' })).toBe('📺 abc · ao vivo');

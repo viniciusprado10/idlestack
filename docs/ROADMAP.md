@@ -170,3 +170,10 @@ modo "Leve" (shared texture), clique automático do bônus da Twitch/Kick (termo
 - [x] Canal no ar com o player parado nunca vira "encerrada"; reprise em canal offline não conta como ao vivo
 - [x] Release 1.3.7
 - [ ] Confirmar no uso real, com as contas de jogo abertas
+
+## Versão 1.3.8 — Anúncios no registro e reprise identificada
+
+- [x] Anúncio da Twitch no registro de eventos e na linha da live travada
+- [x] "offline" / "offline (reprise)" na janela Lives
+- [x] Release 1.3.8
+- [ ] Ver no uso real se as travadas que restarem coincidem com anúncios

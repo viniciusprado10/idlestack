@@ -292,7 +292,7 @@ export class LiveManager {
           const before = rt.watch.state;
           const state = rt.watch.observe(sample);
           const stopped = Math.round((this.t.offlineSamples * this.t.sampleMs) / 1000);
-          const onAir = sample.air === true ? ', canal no ar' : '';
+          const onAir = (sample.air === true ? ', canal no ar' : '') + this.noteAd(rt, sample, raw !== null, now);
           if (rt.watch.reload) {
             // 1.3.4: parada há N amostras: recarrega antes de dar como encerrada (1.3.7: no ar, insiste sem encerrar)
             this.ev(rt, `vídeo sem andar há ${stopped} s (${sampleIssue(raw)}${onAir}): recarregando a página`);
@@ -306,7 +306,7 @@ export class LiveManager {
           if (state === 'encerrada') {
             // descarrega e reconfere depois; a de cima só toma a vaga de volta depois de preemptAt
             const wait = this.recheckMs();
-            Object.assign(memo, { ended: true, retryAt: now + wait, preemptAt: now + Math.max(wait, this.t.priorityMs) });
+            Object.assign(memo, { ended: true, offline: sample.air === false ? (sample.playing ? 'reprise' : 'offline') : null, retryAt: now + wait, preemptAt: now + Math.max(wait, this.t.priorityMs) });
           }
           this.memo.set(rt.key, memo);
         }),
@@ -315,6 +315,27 @@ export class LiveManager {
       this.ticking = false;
     }
     this.reconcile();
+  }
+
+  /**
+   * 1.3.8: anúncio começou/acabou no registro (na precisão da amostra, 15 s) e o trecho para a linha de travada:
+   * durante o anúncio ou logo depois dele (até 2 min). Reprise em canal offline não conta.
+   */
+  noteAd(rt, sample, answered, now) {
+    const sec = (ms) => Math.round(ms / 1000);
+    if (answered && sample.ad && sample.air !== false) {
+      if (rt.adSince === undefined) {
+        rt.adSince = now;
+        this.ev(rt, 'anúncio na tela');
+      }
+    } else if (answered && rt.adSince !== undefined) {
+      this.ev(rt, `anúncio acabou (cerca de ${sec(now - rt.adSince)} s)`);
+      rt.adSince = undefined;
+      rt.adEndedAt = now;
+    }
+    if (rt.adSince !== undefined) return ', durante anúncio';
+    if (rt.adEndedAt !== undefined && now - rt.adEndedAt <= 120_000) return `, anúncio acabou há ${sec(now - rt.adEndedAt)} s`;
+    return '';
   }
 
   /** Métricas da amostragem (main): { [chave global]: { ramMB, cpu } }. Acima do limite de RAM: recarrega. */
@@ -412,6 +433,7 @@ export class LiveManager {
         items[liveKey(it.platform, it.channel)] = {
           state: rt ? rt.watch.state : (this.states.get(k) ?? (it.enabled ? 'reserva' : 'desligada')),
           open: Boolean(rt),
+          offline: rt ? null : (memo?.offline ?? null), // 1.3.8: por que está encerrada ("offline"/"reprise")
           points: memo?.points ?? null,
           ramMB: rt?.ramMB ?? null,
           cpu: rt?.cpu ?? null,

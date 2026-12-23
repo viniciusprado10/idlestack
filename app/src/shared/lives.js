@@ -374,7 +374,7 @@ export class LiveWatch {
 /** Por que a amostra não mostra o vídeo andando (texto do registro de eventos). `raw` = resposta crua da sonda. */
 export function sampleIssue(raw) {
   if (!raw || typeof raw !== 'object') return 'a página não respondeu';
-  if (raw.air === false) return 'canal offline';
+  if (raw.air === false) return raw.playing === true ? 'canal offline, tocando reprise' : 'canal offline';
   if (raw.video !== true) return 'sem vídeo na página';
   if (raw.playing !== true) return 'vídeo pausado ou carregando';
   return 'vídeo parado';
@@ -402,6 +402,7 @@ export function cleanProbe(raw) {
     points: parsePoints(raw?.points),
     login: raw?.login === true ? true : raw?.login === false ? false : null,
     air: cleanAir(raw?.air),
+    ad: raw?.ad === true,
   };
 }
 
@@ -416,13 +417,16 @@ export function formatPoints(n) {
 }
 
 /** Rótulo curto e explicação de cada estado (barra da live e lista). */
-export function liveStateInfo(state, { recheckMin = LIVES_DEFAULTS.recheckMin } = {}) {
+export function liveStateInfo(state, { recheckMin = LIVES_DEFAULTS.recheckMin, offline = null } = {}) {
   switch (state) {
     case 'ao-vivo':
       return { label: 'ao vivo', detail: 'Ao vivo: a página está aberta e o vídeo está andando.' };
     case 'trocando':
       return { label: 'conferindo…', detail: 'Conferindo: abrindo o canal ou esperando o vídeo voltar a andar.' };
     case 'encerrada':
+      // 1.3.8: a página disse que o canal está offline (e se a Twitch está tocando um vídeo antigo nela)
+      if (offline === 'reprise') return { label: 'offline (reprise)', detail: `Offline: a Twitch está tocando um vídeo antigo, não é ao vivo. Volta sozinha quando o canal entrar ao vivo (confere a cada ${recheckMin} min).` };
+      if (offline === 'offline') return { label: 'offline', detail: `Offline: volta sozinha quando o canal entrar ao vivo (confere a cada ${recheckMin} min).` };
       return { label: 'encerrada', detail: `Encerrada: volta sozinha quando o canal entrar ao vivo (confere a cada ${recheckMin} min).` };
     case 'reserva':
       return { label: 'reserva', detail: 'Reserva: entra quando uma live de cima acabar (Ordem e reserva).' };
